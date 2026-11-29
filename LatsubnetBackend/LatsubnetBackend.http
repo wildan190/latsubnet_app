@@ -1,0 +1,11 @@
+@LatsubnetBackend_HostAddress = http://localhost:5185
+
+GET {{LatsubnetBackend_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{LatsubnetBackend_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
