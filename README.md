@@ -1,0 +1,325 @@
+# LatSubNet PPOB — Marketplace Top-Up & Pulsa
+
+Aplikasi PPOB (Payment Point Online Bank) berbasis web untuk top-up game, pembelian pulsa, dan token PLN.
+
+## Arsitektur Sistem
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                        CLIENT                                │
+│          Nuxt 4 + Nuxt UI + Tailwind CSS v4                  │
+│               http://localhost:3000                          │
+└───────────────────────────┬──────────────────────────────────┘
+                            │ REST API (JWT)
+                            ▼
+┌──────────────────────────────────────────────────────────────┐
+│                      BACKEND                                 │
+│        ASP.NET Core 11 · CQRS (MediatR) · Scalar            │
+│               http://localhost:5000                          │
+│  ┌────────────┐  ┌─────────────┐  ┌──────────────────────┐  │
+│  │ Controllers│  │  MediatR    │  │  FluentValidation    │  │
+│  │  (thin)    │→ │  Handlers   │  │  Pipeline Behavior   │  │
+│  └────────────┘  └──────┬──────┘  └──────────────────────┘  │
+│                         │                                    │
+│               ┌─────────┴──────────┐                        │
+│               ▼                    ▼                        │
+│        ┌────────────┐      ┌──────────────┐                 │
+│        │  EF Core 9 │      │    Redis      │                 │
+│        │   Pomelo   │      │  (Cache 5m)   │                 │
+│        └─────┬──────┘      └──────────────┘                 │
+│              │                                               │
+│        ┌─────▼──────┐                                       │
+│        │  MySQL 8.4  │                                       │
+│        └────────────┘                                       │
+└──────────────────────────────────────────────────────────────┘
+            │                           │
+            ▼                           ▼
+   ┌─────────────────┐        ┌──────────────────┐
+   │   Digiflazz API  │        │  Midtrans Snap   │
+   │  (Top-up, Pulsa) │        │  (Payment GW)    │
+   └─────────────────┘        └──────────────────┘
+```
+
+## Tech Stack
+
+| Layer        | Teknologi                                                   |
+|-------------|-------------------------------------------------------------|
+| Frontend    | Nuxt 4, Nuxt UI, Tailwind CSS v4, TypeScript                |
+| Backend     | ASP.NET Core 11, C# 13, MediatR 15 (CQRS)                 |
+| ORM         | EF Core 9 + Pomelo.EntityFrameworkCore.MySql 9              |
+| Auth        | JWT Bearer (BCrypt password hash)                           |
+| Cache       | Redis 7 (StackExchange.Redis)                               |
+| Validasi    | FluentValidation 12 (Pipeline Behavior)                     |
+| Mapping     | Mapster 10 (IRegister config)                               |
+| API Docs    | Scalar 3 (endpoint: `/scalar/v1`)                           |
+| Database    | MySQL 8.4                                                   |
+| Payment     | Midtrans Snap (sandbox & production)                        |
+| Produk PPOB | Digiflazz API (sandbox & production)                        |
+| Container   | Docker Compose (MySQL + Redis)                              |
+
+## Struktur Proyek
+
+```
+latsubnet_app/
+├── docker-compose.yml          # MySQL 8.4 + Redis 7
+├── .env.example                # Template environment variables
+├── README.md
+│
+├── LatsubnetBackend/           # ASP.NET Core 11 Web API
+│   ├── Application/
+│   │   ├── Common/
+│   │   │   ├── Behaviors/      # ValidationBehavior (MediatR pipeline)
+│   │   │   ├── Interfaces/     # IJwtTokenService, IRedisCacheService, dll
+│   │   │   └── Mappings/       # MappingConfig (Mapster IRegister)
+│   │   ├── DTOs/               # AuthDtos, ProductDtos, OrderDtos
+│   │   └── Features/
+│   │       ├── Auth/           # Register, Login, GetCurrentUser
+│   │       ├── Products/       # CRUD + SyncDigiflazz
+│   │       └── Orders/         # CreateOrder, ProcessPayment, Webhook
+│   ├── Controllers/            # Auth, Products, Orders, Webhooks, Admin
+│   ├── Domain/Entities/        # User, Product, Order, TransactionLog
+│   ├── Infrastructure/
+│   │   ├── Persistence/        # AppDbContext, DbSeeder, Migrations/
+│   │   └── Services/           # JwtToken, Redis, Digiflazz, Midtrans
+│   ├── Middleware/             # GlobalExceptionMiddleware
+│   └── Program.cs              # DI, middleware, startup
+│
+└── latsubnet_ppob/             # Nuxt 4 Frontend
+    └── app/
+        ├── pages/
+        │   ├── index.vue       # Halaman utama (katalog + checkout)
+        │   ├── auth.vue        # Login & Register
+        │   ├── admin.vue       # Dashboard admin
+        │   └── orders/         # Daftar pesanan & detail
+        ├── composables/
+        │   ├── useApi.ts       # HTTP client + TypeScript interfaces
+        │   └── useAuth.ts      # State auth + JWT management
+        └── assets/css/main.css # Tailwind + custom CSS
+```
+
+## Quick Start
+
+### 1. Prasyarat
+
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
+- [Node.js ≥ 22](https://nodejs.org/) + [pnpm](https://pnpm.io/)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (untuk MySQL & Redis)
+
+### 2. Siapkan Environment
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` dan isi API key yang dibutuhkan:
+
+```env
+# Koneksi Database (sesuaikan jika bukan Docker)
+MYSQL_ROOT_PASSWORD=ppob_root_secret
+MYSQL_DATABASE=latsubnet_ppob
+
+# JWT Secret (ganti dengan string acak ≥ 32 karakter)
+JWT_SECRET_KEY=ganti-dengan-secret-key-yang-panjang-dan-aman
+
+# Digiflazz (https://developer.digiflazz.com)
+DIGIFLAZZ_USERNAME=username-digiflazz-anda
+DIGIFLAZZ_API_KEY=api-key-digiflazz-anda
+
+# Midtrans (https://dashboard.midtrans.com)
+MIDTRANS_SERVER_KEY=SB-Mid-server-xxxxx   # sandbox key
+MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxx   # sandbox key
+
+# Mode sandbox simulator (true = tidak perlu API key asli)
+USE_SANDBOX_SIMULATOR=true
+```
+
+### 3. Jalankan Database & Redis
+
+```bash
+docker compose up -d
+```
+
+Ini akan menjalankan:
+- MySQL 8.4 di port `3306` (384MB RAM, 0.4 CPU)
+- Redis 7 di port `6379` (96MB RAM, 0.15 CPU)
+
+### 4. Jalankan Backend
+
+```bash
+cd LatsubnetBackend
+dotnet run
+```
+
+Backend akan:
+- Auto-apply database migration
+- Seed data awal (admin + buyer + 8 produk sample)
+- Berjalan di `http://localhost:5000`
+
+### 5. Jalankan Frontend
+
+```bash
+cd latsubnet_ppob
+pnpm install
+pnpm dev
+```
+
+Frontend berjalan di `http://localhost:3000`
+
+---
+
+## Akun Demo (Seeder)
+
+| Role  | Email                   | Password   |
+|-------|-------------------------|------------|
+| Admin | `admin@latsubnet.id`    | `Admin123!` |
+| Buyer | `buyer@latsubnet.id`    | `Buyer123!` |
+
+---
+
+## API Documentation
+
+Dokumentasi interaktif tersedia di **[http://localhost:5000/scalar/v1](http://localhost:5000/scalar/v1)** setelah backend berjalan.
+
+### Endpoint Utama
+
+| Method | Endpoint                                 | Auth    | Deskripsi                          |
+|--------|------------------------------------------|---------|------------------------------------|
+| POST   | `/api/auth/register`                     | -       | Daftar akun baru                   |
+| POST   | `/api/auth/login`                        | -       | Login, dapat JWT token             |
+| GET    | `/api/auth/me`                           | Bearer  | Info user yang sedang login        |
+| GET    | `/api/products`                          | -       | Daftar produk aktif (Redis cache)  |
+| POST   | `/api/products`                          | Admin   | Tambah produk manual               |
+| PUT    | `/api/products/{id}`                     | Admin   | Update produk                      |
+| DELETE | `/api/products/{id}`                     | Admin   | Hapus produk                       |
+| POST   | `/api/products/sync-digiflazz`           | Admin   | Sinkronisasi katalog dari Digiflazz|
+| POST   | `/api/orders`                            | -/Bearer| Buat pesanan baru                  |
+| GET    | `/api/orders/{code}`                     | -       | Cek status pesanan by kode         |
+| GET    | `/api/orders/my`                         | Bearer  | Daftar pesanan milik user           |
+| GET    | `/api/admin/orders`                      | Admin   | Semua pesanan                      |
+| GET    | `/api/admin/digiflazz-balance`           | Admin   | Cek saldo Digiflazz                |
+| GET    | `/api/admin/logs`                        | Admin   | Transaction logs                   |
+| GET    | `/api/webhooks/config`                   | Admin   | URL webhook yang perlu dikonfigurasi|
+| POST   | `/api/webhooks/midtrans`                 | -       | Callback Midtrans (payment)        |
+| POST   | `/api/webhooks/digiflazz`               | -       | Callback Digiflazz (top-up)        |
+| POST   | `/api/webhooks/simulate/midtrans`        | -       | 🧪 Simulasi pembayaran berhasil     |
+| POST   | `/api/webhooks/simulate/digiflazz`       | -       | 🧪 Simulasi top-up sukses/gagal     |
+
+---
+
+## Konfigurasi Webhook
+
+### Midtrans
+
+1. Masuk ke [Midtrans Dashboard](https://dashboard.midtrans.com)
+2. Settings → Configuration → **Payment Notification URL**:
+   ```
+   https://yourdomain.com/api/webhooks/midtrans
+   ```
+
+### Digiflazz
+
+1. Masuk ke [Panel Digiflazz](https://member.digiflazz.com)
+2. Pengaturan → Webhook → **URL Callback**:
+   ```
+   https://yourdomain.com/api/webhooks/digiflazz
+   ```
+
+> **Tip:** URL webhook yang perlu dikonfigurasi juga ditampilkan langsung di halaman Admin Dashboard aplikasi ini (tombol "Salin URL").
+
+---
+
+## Flow Pembelian
+
+```
+Buyer memilih produk → Isi ID Game + Data → Klik Beli
+    ↓
+Backend: Buat Order (status: PENDING) + Midtrans Snap token
+    ↓
+Frontend: Tampilkan Midtrans Snap popup
+    ↓
+Buyer bayar via transfer/e-wallet/kartu
+    ↓
+Midtrans callback → /api/webhooks/midtrans
+    ↓
+Backend: Verifikasi signature → Cek saldo Digiflazz → Kirim order ke Digiflazz
+    ↓
+Digiflazz callback → /api/webhooks/digiflazz
+    ↓
+Backend: Update order SUKSES, simpan SN (Serial Number)
+    ↓
+Buyer bisa cek hasil di halaman "Cek Pesanan"
+```
+
+---
+
+## Mode Sandbox Simulator
+
+Jika `USE_SANDBOX_SIMULATOR=true` (default), backend menggunakan simulator internal tanpa perlu API key Digiflazz/Midtrans asli:
+
+```bash
+# Simulasi pembayaran berhasil
+curl -X POST http://localhost:5000/api/webhooks/simulate/midtrans \
+  -H "Content-Type: application/json" \
+  -d '{"orderCode": "ORD-XXXXX"}'
+
+# Simulasi top-up berhasil dari Digiflazz
+curl -X POST http://localhost:5000/api/webhooks/simulate/digiflazz \
+  -H "Content-Type: application/json" \
+  -d '{"orderCode": "ORD-XXXXX", "success": true}'
+
+# Simulasi top-up gagal
+curl -X POST http://localhost:5000/api/webhooks/simulate/digiflazz \
+  -H "Content-Type: application/json" \
+  -d '{"orderCode": "ORD-XXXXX", "success": false}'
+```
+
+Tombol simulasi juga tersedia langsung di halaman **Detail Pesanan** pada frontend.
+
+---
+
+## Resource Limits (RAM ≤ 1GB)
+
+| Service   | RAM     | CPU  |
+|-----------|---------|------|
+| MySQL 8.4 | 384 MB  | 0.4  |
+| Redis 7   | 96 MB   | 0.15 |
+| .NET API  | ~300 MB | 0.45 |
+| **Total** | **~780 MB** | **~1.0** |
+
+---
+
+## Development
+
+### Backend
+
+```bash
+# Build
+dotnet build LatsubnetBackend/LatsubnetBackend.csproj
+
+# Tambah migration baru (setelah mengubah entity)
+dotnet-ef migrations add NamaMigration --project LatsubnetBackend/LatsubnetBackend.csproj --output-dir Infrastructure/Persistence/Migrations
+
+# Remove migration terakhir
+dotnet-ef migrations remove --project LatsubnetBackend/LatsubnetBackend.csproj
+```
+
+### Frontend
+
+```bash
+cd latsubnet_ppob
+
+# TypeScript check
+pnpm typecheck
+
+# Lint + fix
+pnpm lint --fix
+
+# Build production
+pnpm build
+```
+
+---
+
+## Lisensi
+
+MIT © LatSubNet Team

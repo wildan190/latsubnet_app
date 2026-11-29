@@ -1,0 +1,273 @@
+<script setup lang="ts">
+import type { OrderDto, WebhookConfigDto } from '~/composables/useApi'
+import { formatRupiah } from '~/composables/useApi'
+
+const route = useRoute()
+const { apiFetch } = useApi()
+
+const order = ref<OrderDto | null>(null)
+const webhookConfig = ref<WebhookConfigDto | null>(null)
+const loading = ref(true)
+const errorMsg = ref('')
+const simLoading = ref(false)
+
+async function loadOrder() {
+  const code = String(route.params.code)
+  try {
+    const [ord, wh] = await Promise.all([
+      apiFetch<OrderDto>(`/orders/${encodeURIComponent(code)}`),
+      apiFetch<WebhookConfigDto>('/webhooks/config').catch(() => null)
+    ])
+    order.value = ord
+    webhookConfig.value = wh
+  } catch {
+    errorMsg.value = 'Pesanan tidak ditemukan.'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadOrder)
+
+async function simulateMidtransPay() {
+  if (!order.value) return
+  simLoading.value = true
+  try {
+    order.value = await apiFetch<OrderDto>('/webhooks/simulate/midtrans', {
+      method: 'POST',
+      body: { orderCode: order.value.orderCode, status: 'settlement' }
+    })
+  } finally {
+    simLoading.value = false
+  }
+}
+
+async function simulateDigiflazzCallback(status: 'Sukses' | 'Gagal') {
+  if (!order.value) return
+  simLoading.value = true
+  try {
+    order.value = await apiFetch<OrderDto>('/webhooks/simulate/digiflazz', {
+      method: 'POST',
+      body: { orderCode: order.value.orderCode, status }
+    })
+  } finally {
+    simLoading.value = false
+  }
+}
+</script>
+
+<template>
+  <UContainer class="py-8 max-w-3xl space-y-6">
+    <div class="flex items-center justify-between">
+      <UButton
+        to="/orders"
+        variant="ghost"
+        color="neutral"
+        icon="i-lucide-arrow-left"
+        size="sm"
+      >
+        Kembali
+      </UButton>
+      <UButton
+        variant="outline"
+        color="neutral"
+        icon="i-lucide-refresh-cw"
+        size="sm"
+        @click="loadOrder"
+      >
+        Refresh Status
+      </UButton>
+    </div>
+
+    <div
+      v-if="loading"
+      class="space-y-4"
+    >
+      <USkeleton class="h-48 rounded-xl" />
+      <USkeleton class="h-40 rounded-xl" />
+    </div>
+
+    <UAlert
+      v-else-if="errorMsg"
+      color="error"
+      variant="subtle"
+      :title="errorMsg"
+    />
+
+    <template v-else-if="order">
+      <UCard>
+        <template #header>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs text-muted">
+                Kode Pesanan
+              </div>
+              <h1 class="text-lg font-bold font-mono">
+                {{ order.orderCode }}
+              </h1>
+            </div>
+            <div class="flex gap-2">
+              <UBadge
+                :color="order.paymentStatus === 'Paid' ? 'success' : 'warning'"
+                variant="subtle"
+              >
+                Bayar: {{ order.paymentStatus }}
+              </UBadge>
+              <UBadge
+                :color="order.digiflazzStatus === 'Success' ? 'success' : order.digiflazzStatus === 'Failed' ? 'error' : 'primary'"
+                variant="subtle"
+              >
+                Digiflazz: {{ order.digiflazzStatus }}
+              </UBadge>
+            </div>
+          </div>
+        </template>
+
+        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+          <div>
+            <dt class="text-xs text-muted">
+              Produk
+            </dt>
+            <dd class="font-semibold">
+              {{ order.productName }} ({{ order.buyerSkuCode }})
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted">
+              ID Tujuan / Nomor
+            </dt>
+            <dd class="font-mono font-semibold">
+              {{ order.customerNo }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted">
+              Metode Pembayaran
+            </dt>
+            <dd>{{ order.paymentMethod }} ({{ order.paymentGateway }})</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted">
+              Total Bayar
+            </dt>
+            <dd class="font-bold text-primary text-base">
+              {{ formatRupiah(order.amount) }}
+            </dd>
+          </div>
+          <div
+            v-if="order.digiflazzSn"
+            class="sm:col-span-2 rounded-lg bg-elevated p-3"
+          >
+            <dt class="text-xs text-muted">
+              Serial Number / Token / Ref
+            </dt>
+            <dd class="font-mono font-bold text-success mt-0.5">
+              {{ order.digiflazzSn }}
+            </dd>
+          </div>
+          <div
+            v-if="order.digiflazzMessage"
+            class="sm:col-span-2"
+          >
+            <dt class="text-xs text-muted">
+              Pesan Provider
+            </dt>
+            <dd class="text-sm">
+              {{ order.digiflazzMessage }}
+            </dd>
+          </div>
+        </dl>
+
+        <!-- Payment & Sandbox Simulator Actions -->
+        <template #footer>
+          <div class="flex flex-wrap items-center gap-3">
+            <UButton
+              v-if="order.paymentStatus === 'Pending' && order.midtransRedirectUrl && !webhookConfig?.midtransUseSandboxSimulator"
+              :to="order.midtransRedirectUrl"
+              target="_blank"
+              color="primary"
+              icon="i-lucide-external-link"
+            >
+              Lanjutkan Pembayaran Midtrans
+            </UButton>
+
+            <UButton
+              v-if="order.paymentStatus === 'Pending'"
+              color="success"
+              icon="i-lucide-check-circle"
+              :loading="simLoading"
+              @click="simulateMidtransPay"
+            >
+              Simulasi Bayar Sukses (Midtrans Dummy)
+            </UButton>
+
+            <template v-if="order.paymentStatus === 'Paid' && order.digiflazzStatus === 'Processing'">
+              <UButton
+                color="success"
+                variant="outline"
+                icon="i-lucide-zap"
+                :loading="simLoading"
+                @click="simulateDigiflazzCallback('Sukses')"
+              >
+                Simulasi Webhook Digiflazz: Sukses
+              </UButton>
+              <UButton
+                color="error"
+                variant="outline"
+                icon="i-lucide-x-circle"
+                :loading="simLoading"
+                @click="simulateDigiflazzCallback('Gagal')"
+              >
+                Simulasi Webhook Digiflazz: Gagal
+              </UButton>
+            </template>
+          </div>
+        </template>
+      </UCard>
+
+      <!-- Transaction Logs Timeline -->
+      <UCard>
+        <template #header>
+          <h2 class="font-semibold">
+            Log Transaksi &amp; Webhook
+          </h2>
+        </template>
+
+        <div
+          v-if="!order.logs || order.logs.length === 0"
+          class="text-sm text-muted"
+        >
+          Belum ada log transaksi.
+        </div>
+
+        <ul
+          v-else
+          class="space-y-3"
+        >
+          <li
+            v-for="log in order.logs"
+            :key="log.id"
+            class="border-l-2 border-primary/50 pl-3 py-1 text-sm space-y-0.5"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold">{{ log.eventType }} <span class="text-xs font-normal text-muted">({{ log.source }})</span></span>
+              <UBadge
+                size="xs"
+                variant="subtle"
+                color="neutral"
+              >
+                {{ log.status }}
+              </UBadge>
+            </div>
+            <p class="text-muted text-xs">
+              {{ log.message }}
+            </p>
+            <div class="text-[11px] text-muted">
+              {{ new Date(log.createdAt).toLocaleString('id-ID') }}
+            </div>
+          </li>
+        </ul>
+      </UCard>
+    </template>
+  </UContainer>
+</template>

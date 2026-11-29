@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@theme static {
+  --font-sans: 'Public Sans', sans-serif;
+
+  --color-green-50: #EFFDF5;
+  --color-green-100: #D9FBE8;
+  --color-green-200: #B3F5D1;
+  --color-green-300: #75EDAE;
+  --color-green-400: #00DC82;
+  --color-green-500: #00C16A;
+  --color-green-600: #00A155;
+  --color-green-700: #007F45;
+  --color-green-800: #016538;
+  --color-green-900: #0A5331;
+  --color-green-950: #052E16;
+}
+
+/* Native modal dialog scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(2px);
+}
+
+/* Deferred form validation feedback (:user-invalid) */
+.ppob-input:is(:user-invalid, .user-invalid-fallback) {
+  border-color: #d93025;
+}
+
+.ppob-input:is(:user-invalid, .user-invalid-fallback) + .ppob-error-msg {
+  display: block;
+}
+
+.ppob-error-msg {
+  display: none;
+  color: #d93025;
+  font-size: 0.8125rem;
+  margin-top: 0.25rem;
+}
+
+/* Responsive container-query table */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.ppob-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.ppob-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+@container (width < 640px) {
+  .ppob-table,
+  .ppob-table thead,
+  .ppob-table tbody,
+  .ppob-table tr,
+  .ppob-table th,
+  .ppob-table td {
+    display: block;
+  }
+
+  .ppob-table thead {
+    display: none;
+  }
+
+  .ppob-table tr {
+    margin-block-end: 0.875rem;
+    border: 1px solid rgb(148 163 184 / 0.25);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .ppob-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    opacity: 0.75;
+    margin-inline-end: 0.25rem;
+  }
+}

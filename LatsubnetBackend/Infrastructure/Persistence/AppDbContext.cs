@@ -1,0 +1,102 @@
+using LatsubnetBackend.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace LatsubnetBackend.Infrastructure.Persistence;
+
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<TransactionLog> TransactionLogs => Set<TransactionLog>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.ToTable("users");
+            entity.HasKey(u => u.Id);
+            entity.HasIndex(u => u.Email).IsUnique();
+            entity.Property(u => u.FullName).HasMaxLength(150).IsRequired();
+            entity.Property(u => u.Email).HasMaxLength(180).IsRequired();
+            entity.Property(u => u.PasswordHash).HasMaxLength(255).IsRequired();
+            entity.Property(u => u.PhoneNumber).HasMaxLength(30);
+            entity.Property(u => u.Role).HasMaxLength(20).IsRequired();
+        });
+
+        modelBuilder.Entity<Product>(entity =>
+        {
+            entity.ToTable("products");
+            entity.HasKey(p => p.Id);
+            entity.HasIndex(p => p.BuyerSkuCode).IsUnique();
+            entity.HasIndex(p => p.Category);
+            entity.Property(p => p.BuyerSkuCode).HasMaxLength(64).IsRequired();
+            entity.Property(p => p.Name).HasMaxLength(200).IsRequired();
+            entity.Property(p => p.Category).HasMaxLength(100).IsRequired();
+            entity.Property(p => p.Brand).HasMaxLength(100).IsRequired();
+            entity.Property(p => p.Type).HasMaxLength(50).IsRequired();
+            entity.Property(p => p.Description).HasMaxLength(500);
+            entity.Property(p => p.BasePrice).HasPrecision(18, 2);
+            entity.Property(p => p.SellingPrice).HasPrecision(18, 2);
+            entity.Property(p => p.InputHint).HasMaxLength(250);
+            entity.Property(p => p.InputPattern).HasMaxLength(150);
+            entity.Ignore(p => p.ProfitMargin);
+        });
+
+        modelBuilder.Entity<Order>(entity =>
+        {
+            entity.ToTable("orders");
+            entity.HasKey(o => o.Id);
+            entity.HasIndex(o => o.OrderCode).IsUnique();
+            entity.HasIndex(o => o.DigiflazzRefId);
+            entity.HasIndex(o => o.CreatedAt);
+            entity.Property(o => o.OrderCode).HasMaxLength(64).IsRequired();
+            entity.Property(o => o.BuyerSkuCode).HasMaxLength(64).IsRequired();
+            entity.Property(o => o.ProductName).HasMaxLength(200).IsRequired();
+            entity.Property(o => o.CustomerNo).HasMaxLength(100).IsRequired();
+            entity.Property(o => o.CustomerEmail).HasMaxLength(180).IsRequired();
+            entity.Property(o => o.CustomerPhone).HasMaxLength(30);
+            entity.Property(o => o.BasePrice).HasPrecision(18, 2);
+            entity.Property(o => o.Amount).HasPrecision(18, 2);
+            entity.Property(o => o.PaymentMethod).HasMaxLength(50).IsRequired();
+            entity.Property(o => o.PaymentGateway).HasMaxLength(50).IsRequired();
+            entity.Property(o => o.PaymentStatus).HasMaxLength(30).IsRequired();
+            entity.Property(o => o.MidtransSnapToken).HasMaxLength(255);
+            entity.Property(o => o.MidtransRedirectUrl).HasMaxLength(500);
+            entity.Property(o => o.DigiflazzRefId).HasMaxLength(100);
+            entity.Property(o => o.DigiflazzStatus).HasMaxLength(30).IsRequired();
+            entity.Property(o => o.DigiflazzSn).HasMaxLength(255);
+            entity.Property(o => o.DigiflazzMessage).HasMaxLength(500);
+
+            entity.HasOne(o => o.User)
+                .WithMany(u => u.Orders)
+                .HasForeignKey(o => o.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(o => o.Product)
+                .WithMany(p => p.Orders)
+                .HasForeignKey(o => o.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TransactionLog>(entity =>
+        {
+            entity.ToTable("transaction_logs");
+            entity.HasKey(l => l.Id);
+            entity.HasIndex(l => l.OrderId);
+            entity.HasIndex(l => l.CreatedAt);
+            entity.Property(l => l.EventType).HasMaxLength(60).IsRequired();
+            entity.Property(l => l.Source).HasMaxLength(40).IsRequired();
+            entity.Property(l => l.Status).HasMaxLength(40).IsRequired();
+            entity.Property(l => l.Message).HasMaxLength(500).IsRequired();
+            entity.Property(l => l.PayloadJson).HasColumnType("longtext");
+
+            entity.HasOne(l => l.Order)
+                .WithMany(o => o.TransactionLogs)
+                .HasForeignKey(l => l.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+}
