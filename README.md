@@ -167,6 +167,24 @@ Frontend berjalan di `http://localhost:3000`
 
 ---
 
+## Mode Ringan: Build di GitHub Actions, Run di Docker Lokal
+
+Agar laptop/PC lokal tidak terbebani proses build `.NET` dan `Nuxt`, proses build Docker image dijalankan di **GitHub Actions** ([`.github/workflows/docker-build.yml`](.github/workflows/docker-build.yml)) lalu hasilnya disimpan ke **GitHub Container Registry (GHCR)** (`ghcr.io/wildan190/latsubnet-backend` & `ghcr.io/wildan190/latsubnet-frontend`) untuk arsitektur `linux/amd64` dan `linux/arm64` (Apple Silicon).
+
+1. **Push ke branch `main`/`master`** (atau jalankan manual via tab **Actions** → *Run workflow*).
+2. Jika package di GHCR masih private, login sekali di terminal lokal dengan Personal Access Token (`read:packages`):
+   ```bash
+   echo $GITHUB_PAT | docker login ghcr.io -u wildan190 --password-stdin
+   ```
+   *(Atau ubah visibility package di GitHub → Packages → Package settings menjadi **Public** agar tidak perlu login.)*
+3. **Pull & jalankan semua service tanpa build lokal:**
+   ```bash
+   docker compose --profile app pull
+   docker compose --profile app up -d
+   ```
+
+---
+
 ## Akun Demo (Seeder)
 
 | Role  | Email                   | Password   |

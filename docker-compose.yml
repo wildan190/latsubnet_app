@@ -47,6 +47,61 @@ services:
       timeout: 3s
       retries: 5
 
+  # Pre-built image from GitHub Actions (GHCR) — no local build!
+  # Jalankan dengan: docker compose --profile app pull && docker compose --profile app up -d
+  backend:
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER:-wildan190}/latsubnet-backend:${IMAGE_TAG:-latest}
+    container_name: latsubnet-backend
+    profiles: ["app"]
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "5000:8080"
+    environment:
+      ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-latsubnet_ppob};User=${MYSQL_USER:-latsubnet};Password=${MYSQL_PASSWORD:-latsubnet_pass};
+      ConnectionStrings__Redis: redis:6379
+      Jwt__Key: ${Jwt__Key:-SuperSecretLatsubnetJwtSigningKey_ChangeInProduction_AtLeast32Chars!}
+      Jwt__Issuer: ${Jwt__Issuer:-LatsubnetPPOB}
+      Jwt__Audience: ${Jwt__Audience:-LatsubnetPPOBUsers}
+      Jwt__ExpiryMinutes: ${Jwt__ExpiryMinutes:-1440}
+      Digiflazz__Username: ${Digiflazz__Username:-your_digiflazz_username}
+      Digiflazz__ApiKey: ${Digiflazz__ApiKey:-your_digiflazz_dev_or_prod_key}
+      Digiflazz__WebhookSecret: ${Digiflazz__WebhookSecret:-your_digiflazz_webhook_secret}
+      Digiflazz__BaseUrl: ${Digiflazz__BaseUrl:-https://api.digiflazz.com/v1}
+      Digiflazz__UseSandboxSimulator: ${Digiflazz__UseSandboxSimulator:-true}
+      Midtrans__ServerKey: ${Midtrans__ServerKey:-SB-Mid-server-xxxxxxxxxxxxxxxxxxxx}
+      Midtrans__ClientKey: ${Midtrans__ClientKey:-SB-Mid-client-xxxxxxxxxxxxxxxxxxxx}
+      Midtrans__IsProduction: ${Midtrans__IsProduction:-false}
+      Midtrans__UseSandboxSimulator: ${Midtrans__UseSandboxSimulator:-true}
+      App__PublicBaseUrl: ${App__PublicBaseUrl:-http://localhost:5000}
+      App__FrontendUrl: ${App__FrontendUrl:-http://localhost:3000}
+    deploy:
+      resources:
+        limits:
+          cpus: "0.30"
+          memory: 320M
+
+  frontend:
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER:-wildan190}/latsubnet-frontend:${IMAGE_TAG:-latest}
+    container_name: latsubnet-frontend
+    profiles: ["app"]
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+    environment:
+      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-http://localhost:5000/api}
+    deploy:
+      resources:
+        limits:
+          cpus: "0.15"
+          memory: 160M
+
 volumes:
   mysql_data:
   redis_data:
