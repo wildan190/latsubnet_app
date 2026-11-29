@@ -2,15 +2,16 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 
-RUN corepack enable && corepack prepare pnpm@latest --activate
+# Match packageManager version in package.json (pnpm@12.21.0)
+RUN corepack enable && corepack prepare pnpm@12.21.0 --activate
 
-# Copy lockfile & manifest first for dependency layer caching
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+# Copy lockfile, manifest, and workspace config first for dependency layer caching
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile --ignore-scripts
 
-# Copy source & build production Nitro bundle
+# Copy source, run nuxt prepare, & build production Nitro bundle
 COPY . ./
-RUN pnpm build
+RUN pnpm exec nuxt prepare && pnpm build
 
 # Stage 2: Minimal Runtime Image (only .output)
 FROM node:22-alpine AS runtime
