@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using FluentValidation;
 using LatsubnetBackend.Application.Common.Behaviors;
@@ -14,6 +15,18 @@ using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Kestrel hardening (mitigasi HTTP Request Smuggling / DoS seperti CVE-2025-55315)
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+    options.AllowSynchronousIO = false;
+    options.Limits.MaxRequestBodySize = 1 * 1024 * 1024; // 1 MB
+    options.Limits.MaxRequestHeadersTotalSize = 16 * 1024; // 16 KB
+    options.Limits.MaxRequestHeaderCount = 50;
+    options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(15);
+    options.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(60);
+});
 
 // Controllers & OpenAPI + Scalar
 builder.Services.AddControllers();
@@ -79,14 +92,32 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization();
 
 // Application & Gateway Services
+// Hindari Brotli auto-decompression untuk mitigasi celah dekompresi Brotli (CVE-2026-111497)
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IRedisCacheService, RedisCacheService>();
-builder.Services.AddHttpClient<IDigiflazzService, DigiflazzService>();
-builder.Services.AddHttpClient<IMidtransService, MidtransService>();
+builder.Services.AddHttpClient<IDigiflazzService, DigiflazzService>()
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+    });
+builder.Services.AddHttpClient<IMidtransService, MidtransService>()
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+    });
 
 var app = builder.Build();
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
+
+// Security headers (defense-in-depth)
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+    context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
+    context.Response.Headers.TryAdd("Referrer-Policy", "no-referrer");
+    await next();
+});
 
 // Enable OpenAPI + Scalar API Reference
 app.MapOpenApi();
