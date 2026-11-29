@@ -153,3 +153,4 @@
 /Users/wildanbelfiore/latsubnet_app/LatsubnetBackend/obj/Debug/net11.0/LatsubnetBackend.pdb
 /Users/wildanbelfiore/latsubnet_app/LatsubnetBackend/obj/Debug/net11.0/LatsubnetBackend.genruntimeconfig.cache
 /Users/wildanbelfiore/latsubnet_app/LatsubnetBackend/obj/Debug/net11.0/ref/LatsubnetBackend.dll
+/Users/wildanbelfiore/latsubnet_app/LatsubnetBackend/obj/Debug/net11.0/LatsubnetBackend.sourcelink.json

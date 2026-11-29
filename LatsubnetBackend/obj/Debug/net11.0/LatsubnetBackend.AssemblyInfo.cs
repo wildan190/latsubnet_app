@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("LatsubnetBackend")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+153cf394c53eebb93ce0c1f29f051be432049667")]
 [assembly: System.Reflection.AssemblyProductAttribute("LatsubnetBackend")]
 [assembly: System.Reflection.AssemblyTitleAttribute("LatsubnetBackend")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

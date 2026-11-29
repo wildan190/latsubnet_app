@@ -51,6 +51,7 @@ jobs:
           context: ./LatsubnetBackend
           file: ./LatsubnetBackend/Dockerfile
           platforms: linux/amd64,linux/arm64
+          pull: true
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -91,6 +92,7 @@ jobs:
           context: ./latsubnet_ppob
           file: ./latsubnet_ppob/Dockerfile
           platforms: linux/amd64,linux/arm64
+          pull: true
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
