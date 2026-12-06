@@ -1,12 +1,12 @@
-# Stage 1: Build & Publish
-FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+# Stage 1: Build & Publish natively on $BUILDPLATFORM (no slow QEMU emulation!)
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Copy csproj first for layer caching during restore
 COPY LatsubnetBackend.csproj ./
 RUN dotnet restore LatsubnetBackend.csproj
 
-# Copy source & publish
+# Copy source & publish portable framework-dependent IL
 COPY . ./
 RUN dotnet publish LatsubnetBackend.csproj -c Release -o /app/publish --no-restore
 

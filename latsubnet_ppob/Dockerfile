@@ -1,5 +1,5 @@
-# Stage 1: Build Nuxt 4 (Nitro SSR)
-FROM node:22-alpine AS build
+# Stage 1: Build Nuxt 4 (Nitro SSR) natively on $BUILDPLATFORM (no slow QEMU emulation!)
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 
 # Match packageManager version in package.json (pnpm@12.21.0)
@@ -13,7 +13,7 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY . ./
 RUN pnpm exec nuxt prepare && pnpm build
 
-# Stage 2: Minimal Runtime Image (only .output)
+# Stage 2: Minimal Runtime Image (only .output — pure JS, cross-arch compatible)
 FROM node:22-alpine AS runtime
 WORKDIR /app
 
