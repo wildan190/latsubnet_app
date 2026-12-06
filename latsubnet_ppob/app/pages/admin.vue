@@ -14,7 +14,28 @@ const digiflazzBalance = ref<{ success: boolean, balance: number, message: strin
 
 const loading = ref(true)
 const syncing = ref(false)
+const syncMarkup = ref(1500)
+const syncResultMsg = ref('')
 const copiedMsg = ref('')
+
+// Deposit Digiflazz state
+const depositDialog = ref<HTMLDialogElement | null>(null)
+const depositLoading = ref(false)
+const depositForm = reactive({
+  amount: 100000,
+  bank: 'BCA',
+  ownerName: ''
+})
+const depositTicket = ref<{
+  success: boolean
+  rc: string
+  bank: string
+  paymentMethod: string
+  accountNo: string
+  notes: string
+  amount: number
+  message: string
+} | null>(null)
 
 // Native <dialog> refs
 const productDialog = ref<HTMLDialogElement | null>(null)
@@ -68,32 +89,17 @@ onMounted(() => {
 
 async function syncDigiflazz() {
   syncing.value = true
+  syncResultMsg.value = ''
   try {
-    await apiFetch('/products/sync-digiflazz?markup=1500', { method: 'POST' })
+    const res = await apiFetch<{ inserted: number, updated: number, totalFetched: number }>(
+      `/products/sync-digiflazz?markup=${Math.max(0, syncMarkup.value || 0)}`,
+      { method: 'POST' }
+    )
+    syncResultMsg.value = `Stok Digiflazz tersinkron: ${res.inserted} produk baru, ${res.updated} diperbarui (total ${res.totalFetched}).`
     await loadAll()
   } finally {
     syncing.value = false
   }
-}
-
-function openCreateModal() {
-  editingProduct.value = null
-  Object.assign(form, {
-    buyerSkuCode: '',
-    name: '',
-    category: 'Mobile Legends',
-    brand: 'MOBILE LEGENDS',
-    type: 'Umum',
-    description: '',
-    basePrice: 10000,
-    sellingPrice: 11500,
-    isActive: true,
-    unlimitedStock: true,
-    stock: 0,
-    inputHint: '',
-    inputPattern: ''
-  })
-  productDialog.value?.showModal()
 }
 
 function openEditModal(p: ProductDto) {
@@ -117,17 +123,11 @@ function openEditModal(p: ProductDto) {
 }
 
 async function saveProduct() {
-  if (editingProduct.value) {
-    await apiFetch(`/products/${editingProduct.value.id}`, {
-      method: 'PUT',
-      body: { ...form, id: editingProduct.value.id }
-    })
-  } else {
-    await apiFetch('/products', {
-      method: 'POST',
-      body: { ...form }
-    })
-  }
+  if (!editingProduct.value) return
+  await apiFetch(`/products/${editingProduct.value.id}`, {
+    method: 'PUT',
+    body: { ...form, id: editingProduct.value.id }
+  })
   productDialog.value?.close()
   await loadAll()
 }
@@ -143,6 +143,18 @@ async function executeDelete() {
   deleteDialog.value?.close()
   productToDelete.value = null
   await loadAll()
+}
+
+async function requestDeposit() {
+  depositLoading.value = true
+  try {
+    depositTicket.value = await apiFetch('/admin/digiflazz-deposit', {
+      method: 'POST',
+      body: { ...depositForm }
+    })
+  } finally {
+    depositLoading.value = false
+  }
 }
 
 async function copyUrl(label: string, url: string) {
@@ -185,38 +197,64 @@ async function copyUrl(label: string, url: string) {
             Admin Panel PPOB
           </h1>
           <p class="text-sm text-muted">
-            Kelola produk, harga jual, pantau saldo Digiflazz, order, dan webhook URL.
+            Tarik stok &amp; katalog dari Digiflazz, atur margin harga jual, pantau saldo Digiflazz, order, dan webhook URL.
           </p>
         </div>
 
-        <div class="flex gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5 rounded-md border border-default px-2.5 py-1 text-xs">
+            <label
+              for="sync-markup"
+              class="text-muted whitespace-nowrap"
+            >Markup (Rp):</label>
+            <input
+              id="sync-markup"
+              v-model.number="syncMarkup"
+              type="number"
+              min="0"
+              step="100"
+              class="w-20 bg-transparent font-medium focus:outline-none"
+            >
+          </div>
           <UButton
-            color="neutral"
-            variant="outline"
+            color="primary"
             icon="i-lucide-refresh-cw"
             :loading="syncing"
             @click="syncDigiflazz"
           >
-            Sync Produk Digiflazz
-          </UButton>
-          <UButton
-            color="primary"
-            icon="i-lucide-plus"
-            @click="openCreateModal"
-          >
-            Tambah Produk
+            Tarik Stok Digiflazz
           </UButton>
         </div>
       </div>
 
+      <UAlert
+        v-if="syncResultMsg"
+        color="success"
+        variant="subtle"
+        :title="syncResultMsg"
+        icon="i-lucide-check-circle"
+      />
+
       <!-- Summary Cards & Embedded Payment Notification URL -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <UCard>
-          <div class="text-xs text-muted">
-            Saldo Akun Digiflazz
-          </div>
-          <div class="text-2xl font-bold text-primary mt-1">
-            {{ digiflazzBalance ? formatRupiah(digiflazzBalance.balance) : '-' }}
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-xs text-muted">
+                Saldo Akun Digiflazz
+              </div>
+              <div class="text-2xl font-bold text-primary mt-1">
+                {{ digiflazzBalance ? formatRupiah(digiflazzBalance.balance) : '-' }}
+              </div>
+            </div>
+            <UButton
+              size="xs"
+              variant="outline"
+              icon="i-lucide-plus-circle"
+              @click="depositTicket = null; depositDialog?.showModal()"
+            >
+              Tiket Deposit
+            </UButton>
           </div>
           <div class="text-xs text-muted mt-1">
             {{ digiflazzBalance?.message }}
@@ -315,10 +353,13 @@ async function copyUrl(label: string, url: string) {
                   Kategori
                 </th>
                 <th class="py-2 px-3">
-                  Modal
+                  Modal (Digiflazz)
                 </th>
                 <th class="py-2 px-3">
                   Harga Jual
+                </th>
+                <th class="py-2 px-3">
+                  Stok Digiflazz
                 </th>
                 <th class="py-2 px-3">
                   Status
@@ -353,7 +394,7 @@ async function copyUrl(label: string, url: string) {
                   {{ p.category }}
                 </td>
                 <td
-                  data-label="Modal"
+                  data-label="Modal (Digiflazz)"
                   class="py-2 px-3"
                 >
                   {{ formatRupiah(p.basePrice) }}
@@ -363,6 +404,18 @@ async function copyUrl(label: string, url: string) {
                   class="py-2 px-3 font-semibold text-primary"
                 >
                   {{ formatRupiah(p.sellingPrice) }}
+                </td>
+                <td
+                  data-label="Stok Digiflazz"
+                  class="py-2 px-3"
+                >
+                  <UBadge
+                    :color="p.unlimitedStock || p.stock > 0 ? 'info' : 'error'"
+                    variant="subtle"
+                    size="xs"
+                  >
+                    {{ p.unlimitedStock ? 'Unlimited' : (p.stock > 0 ? `Stok: ${p.stock}` : 'Habis') }}
+                  </UBadge>
                 </td>
                 <td
                   data-label="Status"
@@ -591,10 +644,13 @@ async function copyUrl(label: string, url: string) {
       >
         <h1
           id="product-dialog-title"
-          class="text-lg font-bold mb-4"
+          class="text-lg font-bold mb-1"
         >
-          {{ editingProduct ? 'Edit Produk' : 'Tambah Produk Baru' }}
+          Atur Harga Jual Produk Digiflazz
         </h1>
+        <p class="text-xs text-muted mb-4">
+          Harga modal &amp; stok disinkronkan otomatis dari Digiflazz. Atur harga jual dan status di toko Anda.
+        </p>
         <form
           class="space-y-3"
           @submit.prevent="saveProduct"
@@ -608,9 +664,8 @@ async function copyUrl(label: string, url: string) {
               <input
                 id="p-sku"
                 v-model="form.buyerSkuCode"
-                :disabled="!!editingProduct"
-                required
-                class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+                disabled
+                class="w-full rounded-md border border-default bg-elevated px-3 py-1.5 text-sm opacity-80"
               >
             </div>
             <div>
@@ -643,21 +698,20 @@ async function copyUrl(label: string, url: string) {
               <label
                 for="p-base"
                 class="block text-xs font-medium mb-1"
-              >Harga Modal (Rp)</label>
+              >Harga Modal Digiflazz (Rp)</label>
               <input
                 id="p-base"
                 v-model.number="form.basePrice"
                 type="number"
-                min="100"
-                required
-                class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+                disabled
+                class="w-full rounded-md border border-default bg-elevated px-3 py-1.5 text-sm opacity-80"
               >
             </div>
             <div>
               <label
                 for="p-sell"
                 class="block text-xs font-medium mb-1"
-              >Harga Jual (Rp)</label>
+              >Harga Jual Toko (Rp)</label>
               <input
                 id="p-sell"
                 v-model.number="form.sellingPrice"
@@ -731,6 +785,113 @@ async function copyUrl(label: string, url: string) {
             Hapus
           </UButton>
         </div>
+      </dialog>
+
+      <!-- Native Digiflazz Deposit Dialog -->
+      <dialog
+        ref="depositDialog"
+        aria-labelledby="deposit-dialog-title"
+        class="m-auto rounded-xl border border-default bg-default p-6 w-full max-w-md shadow-xl"
+      >
+        <h1
+          id="deposit-dialog-title"
+          class="text-lg font-bold mb-1"
+        >
+          Request Tiket Deposit Digiflazz
+        </h1>
+        <p class="text-xs text-muted mb-4">
+          Buat tiket deposit ke Digiflazz (`POST /v1/deposit`). Transfer sesuai nominal unik &amp; berita acara.
+        </p>
+
+        <form
+          class="space-y-3"
+          @submit.prevent="requestDeposit"
+        >
+          <div>
+            <label
+              for="dep-amount"
+              class="block text-xs font-medium mb-1"
+            >Nominal Deposit (Rp)</label>
+            <input
+              id="dep-amount"
+              v-model.number="depositForm.amount"
+              type="number"
+              min="10000"
+              step="1000"
+              required
+              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+            >
+          </div>
+          <div>
+            <label
+              for="dep-bank"
+              class="block text-xs font-medium mb-1"
+            >Bank / Metode Tujuan</label>
+            <select
+              id="dep-bank"
+              v-model="depositForm.bank"
+              class="w-full rounded-md border border-default bg-default px-3 py-1.5 text-sm"
+            >
+              <option value="BCA">
+                BCA (Perusahaan)
+              </option>
+              <option value="MANDIRI">
+                MANDIRI (Perusahaan)
+              </option>
+              <option value="BRI">
+                BRI (Perusahaan)
+              </option>
+              <option value="BNI">
+                BNI (Perusahaan)
+              </option>
+              <option value="Flip">
+                Flip (Perorangan)
+              </option>
+              <option value="ShopeePay">
+                ShopeePay (Perorangan)
+              </option>
+            </select>
+          </div>
+          <div>
+            <label
+              for="dep-owner"
+              class="block text-xs font-medium mb-1"
+            >Nama Pemilik Rekening Pengirim</label>
+            <input
+              id="dep-owner"
+              v-model="depositForm.ownerName"
+              required
+              placeholder="Contoh: John Doe"
+              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+            >
+          </div>
+
+          <UAlert
+            v-if="depositTicket"
+            :color="depositTicket.success ? 'success' : 'error'"
+            variant="subtle"
+            :title="depositTicket.success ? `${depositTicket.bank} (${depositTicket.paymentMethod}): ${depositTicket.accountNo}` : depositTicket.message"
+            :description="depositTicket.success ? `Transfer tepat: ${formatRupiah(depositTicket.amount)} • Berita: ${depositTicket.notes}` : undefined"
+          />
+
+          <div class="flex justify-end gap-2 pt-3">
+            <UButton
+              type="button"
+              variant="outline"
+              color="neutral"
+              @click="depositDialog?.close()"
+            >
+              Tutup
+            </UButton>
+            <UButton
+              type="submit"
+              color="primary"
+              :loading="depositLoading"
+            >
+              Buat Tiket
+            </UButton>
+          </div>
+        </form>
       </dialog>
     </template>
   </UContainer>

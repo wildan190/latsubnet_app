@@ -21,6 +21,46 @@ const paymentMethod = ref('QRIS')
 const submitting = ref(false)
 const submitError = ref('')
 
+// Inquiry PLN & Pascabayar
+const checkingInquiry = ref(false)
+const plnInfo = ref<{ name?: string, segmentPower?: string, meterNo?: string, subscriberId?: string, message?: string, success: boolean } | null>(null)
+const pascaInfo = ref<{ customerName?: string, periode?: string, admin: number, price: number, sellingPrice: number, message?: string, success: boolean } | null>(null)
+
+const isPlnPrepaid = computed(() => {
+  if (!selectedProduct.value) return false
+  return selectedProduct.value.type !== 'Pascabayar'
+    && (selectedProduct.value.category.toUpperCase().includes('PLN') || selectedProduct.value.brand.toUpperCase().includes('PLN'))
+})
+
+const isPostpaid = computed(() => selectedProduct.value?.type === 'Pascabayar')
+
+watch([selectedProduct, customerNo], () => {
+  plnInfo.value = null
+  pascaInfo.value = null
+})
+
+async function checkInquiry() {
+  if (!selectedProduct.value || !customerNo.value.trim()) return
+  checkingInquiry.value = true
+  plnInfo.value = null
+  pascaInfo.value = null
+  try {
+    if (isPlnPrepaid.value) {
+      plnInfo.value = await apiFetch('/digiflazz/inquiry-pln', {
+        method: 'POST',
+        body: { customerNo: customerNo.value.trim() }
+      })
+    } else if (isPostpaid.value) {
+      pascaInfo.value = await apiFetch('/digiflazz/inquiry-postpaid', {
+        method: 'POST',
+        body: { productId: selectedProduct.value.id, customerNo: customerNo.value.trim() }
+      })
+    }
+  } finally {
+    checkingInquiry.value = false
+  }
+}
+
 const paymentMethods = [
   { code: 'QRIS', label: 'QRIS (Semua E-Wallet & Bank)', icon: 'i-lucide-qr-code' },
   { code: 'BCA_VA', label: 'BCA Virtual Account', icon: 'i-lucide-landmark' },
@@ -205,10 +245,15 @@ async function submitOrder() {
             v-for="product in filteredProducts"
             :key="product.id"
             type="button"
-            class="text-left rounded-xl border p-4 transition-all cursor-pointer focus-visible:outline-3 outline-primary/40"
-            :class="selectedProduct?.id === product.id
-              ? 'border-primary bg-primary/5 ring-1 ring-primary'
-              : 'border-default bg-default hover:border-primary/50'"
+            :disabled="!product.unlimitedStock && product.stock <= 0"
+            class="text-left rounded-xl border p-4 transition-all focus-visible:outline-3 outline-primary/40"
+            :class="[
+              !product.unlimitedStock && product.stock <= 0
+                ? 'border-default bg-elevated opacity-55 cursor-not-allowed'
+                : selectedProduct?.id === product.id
+                  ? 'border-primary bg-primary/5 ring-1 ring-primary cursor-pointer'
+                  : 'border-default bg-default hover:border-primary/50 cursor-pointer'
+            ]"
             @click="selectedProduct = product"
           >
             <div class="flex items-start justify-between gap-2">
@@ -228,7 +273,18 @@ async function submitOrder() {
               <span class="text-base font-bold text-primary">
                 {{ formatRupiah(product.sellingPrice) }}
               </span>
-              <span class="text-xs text-muted">
+              <UBadge
+                v-if="!product.unlimitedStock && product.stock <= 0"
+                color="error"
+                variant="subtle"
+                size="xs"
+              >
+                Stok Habis
+              </UBadge>
+              <span
+                v-else
+                class="text-xs text-muted"
+              >
                 {{ product.unlimitedStock ? 'Stok Tersedia' : `Stok: ${product.stock}` }}
               </span>
             </div>
@@ -292,6 +348,39 @@ async function submitOrder() {
               >
               <div class="ppob-error-msg">
                 Format ID tujuan tidak sesuai. {{ selectedProduct?.inputHint || 'Minimal 4 karakter.' }}
+              </div>
+
+              <div
+                v-if="isPlnPrepaid || isPostpaid"
+                class="mt-2 space-y-2"
+              >
+                <UButton
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  color="primary"
+                  icon="i-lucide-search-check"
+                  :loading="checkingInquiry"
+                  :disabled="!customerNo.trim()"
+                  @click="checkInquiry"
+                >
+                  {{ isPlnPrepaid ? 'Cek Nama Pelanggan PLN' : 'Cek Tagihan Pascabayar' }}
+                </UButton>
+
+                <UAlert
+                  v-if="plnInfo"
+                  :color="plnInfo.success ? 'success' : 'error'"
+                  variant="subtle"
+                  :title="plnInfo.success ? `${plnInfo.name} (${plnInfo.segmentPower})` : (plnInfo.message || 'ID PLN tidak valid')"
+                />
+
+                <UAlert
+                  v-if="pascaInfo"
+                  :color="pascaInfo.success ? 'info' : 'error'"
+                  variant="subtle"
+                  :title="pascaInfo.success ? `Tagihan ${pascaInfo.customerName || ''} — ${formatRupiah(pascaInfo.sellingPrice || pascaInfo.price)}` : (pascaInfo.message || 'Tagihan tidak ditemukan')"
+                  :description="pascaInfo.success ? `Periode: ${pascaInfo.periode || '-'} • Admin: ${formatRupiah(pascaInfo.admin)}` : undefined"
+                />
               </div>
             </div>
 

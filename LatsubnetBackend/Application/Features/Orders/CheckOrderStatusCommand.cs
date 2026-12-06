@@ -1,0 +1,71 @@
+using LatsubnetBackend.Application.Common.Interfaces;
+using LatsubnetBackend.Application.DTOs;
+using LatsubnetBackend.Domain.Entities;
+using LatsubnetBackend.Infrastructure.Persistence;
+using MapsterMapper;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace LatsubnetBackend.Application.Features.Orders;
+
+public record CheckOrderStatusCommand(string OrderCode) : IRequest<OrderDto>;
+
+public class CheckOrderStatusCommandHandler(
+    AppDbContext db,
+    IDigiflazzService digiflazzService,
+    IMapper mapper) : IRequestHandler<CheckOrderStatusCommand, OrderDto>
+{
+    public async Task<OrderDto> Handle(CheckOrderStatusCommand request, CancellationToken cancellationToken)
+    {
+        var order = await db.Orders
+            .Include(o => o.Product)
+            .Include(o => o.TransactionLogs)
+            .FirstOrDefaultAsync(o => o.OrderCode == request.OrderCode, cancellationToken)
+            ?? throw new KeyNotFoundException($"Order {request.OrderCode} tidak ditemukan.");
+
+        if (order.PaymentStatus != "Paid")
+        {
+            throw new InvalidOperationException("Pembayaran order ini belum lunas.");
+        }
+
+        var isPostpaid = string.Equals(order.Product?.Type, "Pascabayar", StringComparison.OrdinalIgnoreCase);
+        var refId = order.DigiflazzRefId ?? order.OrderCode;
+
+        var res = await digiflazzService.CheckTransactionStatusAsync(
+            order.BuyerSkuCode,
+            order.CustomerNo,
+            refId,
+            isPostpaid,
+            cancellationToken);
+
+        order.DigiflazzStatus = res.Status.ToLowerInvariant() switch
+        {
+            "sukses" or "success" => "Success",
+            "gagal" or "failed" => "Failed",
+            _ => "Pending"
+        };
+        if (!string.IsNullOrWhiteSpace(res.Sn))
+        {
+            order.DigiflazzSn = res.Sn;
+        }
+        order.DigiflazzMessage = res.Message;
+        if (order.DigiflazzStatus == "Success" && order.CompletedAt is null)
+        {
+            order.CompletedAt = DateTime.UtcNow;
+        }
+        order.UpdatedAt = DateTime.UtcNow;
+
+        db.TransactionLogs.Add(new TransactionLog
+        {
+            OrderId = order.Id,
+            EventType = "DigiflazzCheckStatus",
+            Source = "Digiflazz",
+            Status = order.DigiflazzStatus,
+            Message = $"Cek status ke Digiflazz: {res.Status} - {res.Message}",
+            PayloadJson = res.RawJson
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+        return mapper.Map<OrderDto>(order);
+    }
+}

@@ -54,6 +54,18 @@ async function simulateDigiflazzCallback(status: 'Sukses' | 'Gagal') {
     simLoading.value = false
   }
 }
+
+async function checkDigiflazzStatus() {
+  if (!order.value) return
+  simLoading.value = true
+  try {
+    order.value = await apiFetch<OrderDto>(`/orders/${order.value.orderCode}/check-status`, {
+      method: 'POST'
+    })
+  } finally {
+    simLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -199,6 +211,17 @@ async function simulateDigiflazzCallback(status: 'Sukses' | 'Gagal') {
               @click="simulateMidtransPay"
             >
               Simulasi Bayar Sukses (Midtrans Dummy)
+            </UButton>
+
+            <UButton
+              v-if="order.paymentStatus === 'Paid' && (order.digiflazzStatus === 'Pending' || order.digiflazzStatus === 'Processing')"
+              color="primary"
+              variant="outline"
+              icon="i-lucide-activity"
+              :loading="simLoading"
+              @click="checkDigiflazzStatus"
+            >
+              Cek Status ke Digiflazz
             </UButton>
 
             <template v-if="order.paymentStatus === 'Paid' && order.digiflazzStatus === 'Processing'">

@@ -10,8 +10,9 @@ namespace LatsubnetBackend.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = "Admin")]
-public class AdminController(IMediator mediator) : ControllerBase
+public class AdminController(IMediator mediator, IDigiflazzService digiflazzService) : ControllerBase
 {
+    public record DepositRequest(decimal Amount, string Bank, string OwnerName);
     [HttpGet("orders")]
     [ProducesResponseType<List<OrderDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<List<OrderDto>>> GetAllOrders([FromQuery] string? status, CancellationToken ct)
@@ -34,5 +35,18 @@ public class AdminController(IMediator mediator) : ControllerBase
     {
         var logs = await mediator.Send(new GetTransactionLogsQuery(limit), ct);
         return Ok(logs);
+    }
+
+    [HttpPost("digiflazz-deposit")]
+    [ProducesResponseType<DigiflazzDepositResult>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<DigiflazzDepositResult>> RequestDeposit([FromBody] DepositRequest request, CancellationToken ct)
+    {
+        if (request.Amount < 10_000)
+        {
+            return BadRequest(new { message = "Minimal nominal deposit Rp 10.000." });
+        }
+
+        var result = await digiflazzService.RequestDepositAsync(request.Amount, request.Bank, request.OwnerName, ct);
+        return Ok(result);
     }
 }

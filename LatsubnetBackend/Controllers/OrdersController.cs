@@ -48,6 +48,14 @@ public class OrdersController(IMediator mediator) : ControllerBase
         return order is null ? NotFound() : Ok(order);
     }
 
+    [HttpPost("{orderCode}/check-status")]
+    [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<OrderDto>> CheckStatus(string orderCode, CancellationToken ct)
+    {
+        var order = await mediator.Send(new CheckOrderStatusCommand(orderCode), ct);
+        return Ok(order);
+    }
+
     [Authorize]
     [HttpGet("my")]
     [ProducesResponseType<List<OrderDto>>(StatusCodes.Status200OK)]

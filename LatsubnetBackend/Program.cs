@@ -139,8 +139,9 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var digiflazzService = scope.ServiceProvider.GetRequiredService<IDigiflazzService>();
         await db.Database.MigrateAsync();
-        await DbSeeder.SeedAsync(db);
+        await DbSeeder.SeedAsync(db, digiflazzService, logger);
         logger.LogInformation("Database migrated and seeded successfully.");
     }
     catch (Exception ex)

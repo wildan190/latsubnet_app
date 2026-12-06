@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LatsubnetBackend.Application.Common.Interfaces;
 using LatsubnetBackend.Application.DTOs;
+using LatsubnetBackend.Application.Features.Products;
 using LatsubnetBackend.Domain.Entities;
 using LatsubnetBackend.Infrastructure.Persistence;
 using MapsterMapper;
@@ -22,6 +23,7 @@ public class ProcessMidtransNotificationCommandHandler(
     AppDbContext db,
     IMidtransService midtransService,
     IDigiflazzService digiflazzService,
+    IRedisCacheService cache,
     IMapper mapper) : IRequestHandler<ProcessMidtransNotificationCommand, OrderDto>
 {
     public async Task<OrderDto> Handle(ProcessMidtransNotificationCommand request, CancellationToken cancellationToken)
@@ -93,16 +95,17 @@ public class ProcessMidtransNotificationCommandHandler(
                 return mapper.Map<OrderDto>(order);
             }
 
-            // Forward order to Digiflazz
+            // Forward order to Digiflazz (Prepaid topup atau Postpaid pay-pasca)
             var refId = order.OrderCode;
             order.DigiflazzRefId = refId;
             order.DigiflazzStatus = "Processing";
 
-            var digiResult = await digiflazzService.CreateTransactionAsync(
-                order.BuyerSkuCode,
-                order.CustomerNo,
-                refId,
-                cancellationToken);
+            var product = await db.Products.FirstOrDefaultAsync(p => p.Id == order.ProductId, cancellationToken);
+            var isPostpaid = string.Equals(product?.Type, "Pascabayar", StringComparison.OrdinalIgnoreCase);
+
+            var digiResult = isPostpaid
+                ? await digiflazzService.PayPostpaidAsync(order.BuyerSkuCode, order.CustomerNo, refId, cancellationToken)
+                : await digiflazzService.CreateTransactionAsync(order.BuyerSkuCode, order.CustomerNo, refId, maxPrice: order.BasePrice, cancellationToken: cancellationToken);
 
             order.DigiflazzStatus = MapDigiflazzStatus(digiResult.Status);
             order.DigiflazzSn = digiResult.Sn;
@@ -112,6 +115,14 @@ public class ProcessMidtransNotificationCommandHandler(
                 order.CompletedAt = DateTime.UtcNow;
             }
             order.UpdatedAt = DateTime.UtcNow;
+
+            // Kurangi stok lokal sementara jika produk Digiflazz berstok terbatas dan transaksi diterima
+            if (digiResult.Success && product is not null && !product.UnlimitedStock && product.Stock > 0)
+            {
+                product.Stock -= 1;
+                product.UpdatedAt = DateTime.UtcNow;
+                await cache.RemoveAsync(GetProductsQueryHandler.ActiveProductsCacheKey, cancellationToken);
+            }
 
             db.TransactionLogs.Add(new TransactionLog
             {

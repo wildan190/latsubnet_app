@@ -45,6 +45,7 @@ public class CreateOrderCommandValidator : AbstractValidator<CreateOrderCommand>
 public class CreateOrderCommandHandler(
     AppDbContext db,
     IMidtransService midtransService,
+    IDigiflazzService digiflazzService,
     IConfiguration configuration,
     IMapper mapper) : IRequestHandler<CreateOrderCommand, OrderDto>
 {
@@ -60,7 +61,7 @@ public class CreateOrderCommandHandler(
 
         if (!product.UnlimitedStock && product.Stock <= 0)
         {
-            throw new InvalidOperationException("Stok produk sedang habis.");
+            throw new InvalidOperationException("Stok produk di Digiflazz sedang habis.");
         }
 
         var customerNo = request.CustomerNo.Trim();
@@ -74,6 +75,23 @@ public class CreateOrderCommandHandler(
         var publicBaseUrl = (configuration["App:PublicBaseUrl"] ?? "http://localhost:5000").TrimEnd('/');
         var notificationUrl = $"{publicBaseUrl}/api/webhooks/midtrans";
 
+        var basePrice = product.BasePrice;
+        var amount = product.SellingPrice;
+        var isPostpaid = string.Equals(product.Type, "Pascabayar", StringComparison.OrdinalIgnoreCase);
+
+        if (isPostpaid)
+        {
+            var inquiry = await digiflazzService.InquirePostpaidAsync(product.BuyerSkuCode, customerNo, orderCode, cancellationToken);
+            if (!inquiry.Success)
+            {
+                throw new InvalidOperationException($"Cek tagihan gagal: {inquiry.Message}");
+            }
+
+            basePrice = inquiry.Price;
+            var margin = Math.Max(0m, product.SellingPrice - product.BasePrice);
+            amount = (inquiry.SellingPrice > 0 ? inquiry.SellingPrice : inquiry.Price) + margin;
+        }
+
         var order = new Order
         {
             OrderCode = orderCode,
@@ -84,8 +102,8 @@ public class CreateOrderCommandHandler(
             CustomerNo = customerNo,
             CustomerEmail = request.CustomerEmail.Trim().ToLowerInvariant(),
             CustomerPhone = request.CustomerPhone?.Trim(),
-            BasePrice = product.BasePrice,
-            Amount = product.SellingPrice,
+            BasePrice = basePrice,
+            Amount = amount,
             PaymentMethod = request.PaymentMethod.Trim().ToUpperInvariant(),
             PaymentGateway = "Midtrans",
             PaymentStatus = "Pending",

@@ -73,6 +73,7 @@ services:
       Digiflazz__WebhookSecret: ${Digiflazz__WebhookSecret:-your_digiflazz_webhook_secret}
       Digiflazz__BaseUrl: ${Digiflazz__BaseUrl:-https://api.digiflazz.com/v1}
       Digiflazz__UseSandboxSimulator: ${Digiflazz__UseSandboxSimulator:-true}
+      Digiflazz__UseTestingMode: ${Digiflazz__UseTestingMode:-false}
       Midtrans__ServerKey: ${Midtrans__ServerKey:-SB-Mid-server-xxxxxxxxxxxxxxxxxxxx}
       Midtrans__ClientKey: ${Midtrans__ClientKey:-SB-Mid-client-xxxxxxxxxxxxxxxxxxxx}
       Midtrans__IsProduction: ${Midtrans__IsProduction:-false}
