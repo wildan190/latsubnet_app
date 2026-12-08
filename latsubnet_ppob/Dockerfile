@@ -17,9 +17,12 @@ RUN pnpm exec nuxt prepare && pnpm build
 FROM node:22-alpine AS runtime
 WORKDIR /app
 
+# NODE_OPTIONS: batasi old-space heap V8 agar tidak melampaui container limit (160 MB)
+# --max-old-space-size=96 → heap max 96 MB; sisanya (~64 MB) untuk stack, builtins, & overhead Nitro
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
-    PORT=3000
+    PORT=3000 \
+    NODE_OPTIONS="--max-old-space-size=96"
 
 EXPOSE 3000
 

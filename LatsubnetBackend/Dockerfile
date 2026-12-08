@@ -19,10 +19,17 @@ USER root
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
-# Lightweight memory settings (<= 1GB total stack budget)
+# Memory tuning untuk VPS RAM rendah + swap 8 GB
+# GCHeapHardLimit = 192 MB (0xC000000) — hard cap heap .NET
+# GCServer=0       → Workstation GC (1 heap, bukan N heap per CPU core)
+# GCConserveMemory=9 → GC paling agresif memulangkan memori ke OS setelah collect
+# TieredPGO=0      → matikan Profile-Guided Optimization agar tidak menyimpan
+#                    profil JIT di memori saat traffic rendah
 ENV ASPNETCORE_URLS=http://+:8080 \
-    DOTNET_GCHeapHardLimit=0x10000000 \
-    DOTNET_GCServer=0
+    DOTNET_GCHeapHardLimit=0xC000000 \
+    DOTNET_GCServer=0 \
+    DOTNET_GCConserveMemory=9 \
+    DOTNET_TieredPGO=0
 
 EXPOSE 8080
 
