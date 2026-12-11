@@ -98,3 +98,28 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
+
+  # Setelah kedua image ter-push ke GHCR, trigger deploy di Coolify.
+  # Coolify hanya `pull` image terbaru — tidak build di server.
+  # Butuh 2 repository secrets:
+  #   COOLIFY_WEBHOOK_URL : URL webhook dari Coolify (mis. https://coolify.domain/api/v1/deploy?uuid=xxxx&force=false)
+  #   COOLIFY_API_TOKEN   : API token Coolify (Keys & Tokens -> API tokens)
+  deploy:
+    needs: [build-backend, build-frontend]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    steps:
+      - name: Trigger Coolify deployment
+        env:
+          COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+        run: |
+          if [ -z "$COOLIFY_WEBHOOK_URL" ] || [ -z "$COOLIFY_API_TOKEN" ]; then
+            echo "COOLIFY_WEBHOOK_URL / COOLIFY_API_TOKEN belum diset — skip auto-deploy."
+            exit 0
+          fi
+          echo "Memanggil Coolify deploy webhook..."
+          curl -fsS -X GET "$COOLIFY_WEBHOOK_URL" \
+            -H "Authorization: Bearer $COOLIFY_API_TOKEN" \
+            -H "Accept: application/json"
+          echo "Deploy Coolify berhasil dipicu."

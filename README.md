@@ -185,6 +185,64 @@ Agar laptop/PC lokal tidak terbebani proses build `.NET` dan `Nuxt`, proses buil
 
 ---
 
+## Deploy ke Coolify (tanpa build di Coolify)
+
+Strategi: **build di GitHub Actions → push ke GHCR → Coolify hanya `pull` & `up`**. Tidak ada compiler .NET/Nuxt yang berjalan di VPS, jadi CPU/RAM server tetap hemat. Compose khusus Coolify ada di [`docker-compose.coolify.yml`](docker-compose.coolify.yml) (pull-only, tanpa `build:`).
+
+### 1. Siapkan image di GHCR
+- Push ke branch `main`/`master` → workflow [`docker-build.yml`](.github/workflows/docker-build.yml) otomatis build & push image `linux/amd64` + `linux/arm64`.
+- Ubah visibility package menjadi **Public**: GitHub → Packages → `latsubnet-backend` & `latsubnet-frontend` → Package settings → Change visibility → Public. (Dengan ini Coolify tidak perlu kredensial registry.)
+
+### 2. Buat resource di Coolify
+1. **New Resource** → **Docker Compose** → hubungkan ke repo `wildan190/latsubnet_app`.
+2. Set **Docker Compose Location** = `/docker-compose.coolify.yml`.
+3. Set domain per service:
+   - `frontend` → domain publik utama (mis. `https://app.domain.com`)
+   - `backend`  → subdomain API (mis. `https://api.domain.com`)
+4. Isi **Environment Variables** (lihat bagian berikut), lalu **Deploy**.
+
+### 3. Environment Variables yang perlu diisi di Coolify
+```env
+# Database
+MYSQL_ROOT_PASSWORD=ganti-secret-root
+MYSQL_DATABASE=latsubnet_ppob
+MYSQL_USER=latsubnet
+MYSQL_PASSWORD=ganti-password-db
+
+# JWT (wajib diganti, ≥ 32 karakter)
+Jwt__Key=ganti-dengan-secret-acak-panjang-dan-aman
+
+# URL publik produksi (WAJIB benar — dipakai untuk webhook & CORS)
+App__PublicBaseUrl=https://api.domain.com
+App__FrontendUrl=https://app.domain.com
+NUXT_PUBLIC_API_BASE=https://api.domain.com/api
+
+# Digiflazz (isi jika UseSandboxSimulator=false)
+Digiflazz__Username=username-digiflazz
+Digiflazz__ApiKey=api-key-digiflazz
+Digiflazz__WebhookSecret=webhook-secret-digiflazz
+Digiflazz__UseSandboxSimulator=false
+
+# Midtrans (IsProduction=true saat live)
+Midtrans__ServerKey=Mid-server-xxxxxxxx
+Midtrans__ClientKey=Mid-client-xxxxxxxx
+Midtrans__IsProduction=true
+
+# Opsional: pin ke image SHA tertentu (default: latest)
+IMAGE_TAG=latest
+```
+
+### 4. Auto-deploy setelah build (opsional)
+Workflow sudah punya job `deploy` yang memanggil Coolify **Deploy Webhook** setelah kedua image ter-push. Tambahkan 2 repository secrets:
+- `COOLIFY_WEBHOOK_URL` — URL webhook dari Coolify (mis. `https://coolify.domain.com/api/v1/deploy?uuid=xxxx&force=false`)
+- `COOLIFY_API_TOKEN` — API token Coolify (menu **Keys & Tokens → API tokens**)
+
+Jika salah satu secret kosong, job deploy otomatis di-skip (build tetap jalan).
+
+> **Webhook Midtrans/Digiflazz:** gunakan `App__PublicBaseUrl` (mis. `https://api.domain.com/api/webhooks/midtrans` dan `https://api.domain.com/api/webhooks/digiflazz`).
+
+---
+
 ## Akun Demo (Seeder)
 
 | Role  | Email                   | Password   |

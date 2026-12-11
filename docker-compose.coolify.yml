@@ -1,0 +1,152 @@
+# =============================================================================
+# Docker Compose untuk deploy ke Coolify  —  PULL-ONLY (tanpa build di Coolify)
+# =============================================================================
+# Image di-build di GitHub Actions (.github/workflows/docker-build.yml) lalu
+# di-push ke GHCR:
+#   ghcr.io/wildan190/latsubnet-backend:latest
+#   ghcr.io/wildan190/latsubnet-frontend:latest
+# Coolify hanya melakukan `pull` + `up` — tidak ada proses compile .NET/Nuxt
+# di server, sehingga CPU/RAM server tetap hemat.
+#
+# Cara pasang di Coolify:
+#   1. New Resource -> Docker Compose (deploy dari Git repo wildan190/latsubnet_app)
+#   2. Set "Docker Compose Location" = /docker-compose.coolify.yml
+#   3. Isi Environment Variables (lihat README -> Deploy ke Coolify)
+#   4. Set domain per service di tab masing-masing service:
+#        - frontend : domain publik utama (mis. https://app.domain.com)
+#        - backend  : subdomain (mis. https://api.domain.com)
+#
+# Catatan: tanpa `ports:` host — routing dilakukan oleh reverse proxy Coolify
+# (Traefik) lewat `expose`. Hindari bentrok port di host VPS.
+# =============================================================================
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-latsubnet_root_secret}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-latsubnet_ppob}
+      MYSQL_USER: ${MYSQL_USER:-latsubnet}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-latsubnet_pass}
+    # Tuning untuk VPS RAM rendah (lihat scripts/vps-swap-setup.sh)
+    command:
+      - --innodb-buffer-pool-size=96M
+      - --innodb-buffer-pool-chunk-size=32M
+      - --innodb-log-buffer-size=8M
+      - --innodb-flush-log-at-trx-commit=2
+      - --max-connections=30
+      - --thread-cache-size=4
+      - --table-open-cache=64
+      - --tmp-table-size=16M
+      - --max-heap-table-size=16M
+      - --performance-schema=OFF
+      - --skip-name-resolve
+    volumes:
+      - mysql_data:/var/lib/mysql
+    deploy:
+      resources:
+        limits:
+          cpus: "0.40"
+          memory: 256M
+        reservations:
+          memory: 128M
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: >
+      redis-server
+      --maxmemory 48mb
+      --maxmemory-policy allkeys-lru
+      --maxmemory-samples 5
+      --activedefrag yes
+      --save ""
+      --appendonly no
+    volumes:
+      - redis_data:/data
+    deploy:
+      resources:
+        limits:
+          cpus: "0.10"
+          memory: 64M
+        reservations:
+          memory: 32M
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    image: ghcr.io/wildan190/latsubnet-backend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Tanpa ports host — Coolify proxy yang mengarahkan ke container port ini
+    expose:
+      - "8080"
+    environment:
+      ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-latsubnet_ppob};User=${MYSQL_USER:-latsubnet};Password=${MYSQL_PASSWORD:-latsubnet_pass};
+      ConnectionStrings__Redis: redis:6379
+      Jwt__Key: ${Jwt__Key:-SuperSecretLatsubnetJwtSigningKey_ChangeInProduction_AtLeast32Chars!}
+      Jwt__Issuer: ${Jwt__Issuer:-LatsubnetPPOB}
+      Jwt__Audience: ${Jwt__Audience:-LatsubnetPPOBUsers}
+      Jwt__ExpiryMinutes: ${Jwt__ExpiryMinutes:-1440}
+      Digiflazz__Username: ${Digiflazz__Username:-your_digiflazz_username}
+      Digiflazz__ApiKey: ${Digiflazz__ApiKey:-your_digiflazz_dev_or_prod_key}
+      Digiflazz__WebhookSecret: ${Digiflazz__WebhookSecret:-your_digiflazz_webhook_secret}
+      Digiflazz__BaseUrl: ${Digiflazz__BaseUrl:-https://api.digiflazz.com/v1}
+      Digiflazz__UseSandboxSimulator: ${Digiflazz__UseSandboxSimulator:-true}
+      Digiflazz__UseTestingMode: ${Digiflazz__UseTestingMode:-false}
+      Midtrans__ServerKey: ${Midtrans__ServerKey:-SB-Mid-server-xxxxxxxxxxxxxxxxxxxx}
+      Midtrans__ClientKey: ${Midtrans__ClientKey:-SB-Mid-client-xxxxxxxxxxxxxxxxxxxx}
+      Midtrans__IsProduction: ${Midtrans__IsProduction:-false}
+      Midtrans__UseSandboxSimulator: ${Midtrans__UseSandboxSimulator:-true}
+      # WAJIB diganti ke URL publik produksi (dipakai untuk URL webhook & CORS)
+      App__PublicBaseUrl: ${App__PublicBaseUrl:-http://localhost:5001}
+      App__FrontendUrl: ${App__FrontendUrl:-http://localhost:3000}
+      # Batasi heap .NET + swap-friendly (VPS RAM kecil)
+      DOTNET_GCHeapHardLimit: "0xC000000"
+      DOTNET_GCServer: "0"
+      DOTNET_GCConserveMemory: "9"
+      DOTNET_GCHeapHardLimitPercent: "0"
+      DOTNET_EnableWriteXorExecute: "0"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+        reservations:
+          memory: 96M
+
+  frontend:
+    image: ghcr.io/wildan190/latsubnet-frontend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    expose:
+      - "3000"
+    environment:
+      # Nilai runtime (Nuxt runtimeConfig.public.apiBase) — boleh diubah tanpa rebuild
+      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-https://api.domain-anda.com/api}
+      NODE_OPTIONS: "--max-old-space-size=96"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.20"
+          memory: 160M
+        reservations:
+          memory: 64M
+
+volumes:
+  mysql_data:
+  redis_data:
