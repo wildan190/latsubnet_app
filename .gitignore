@@ -2,3 +2,14 @@
 /.env.example
 /userstory.md
 /referensi-theme
+
+# NuGet local cache & .NET build outputs (jangan di-commit)
+**/.nuget/packages/
+LatsubnetBackend/bin/
+LatsubnetBackend/obj/
+
+# pnpm store
+.pnpm-store/
+
+# OS
+.DS_Store
