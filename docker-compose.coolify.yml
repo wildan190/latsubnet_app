@@ -8,6 +8,11 @@
 # Coolify hanya melakukan `pull` + `up` — tidak ada proses compile .NET/Nuxt
 # di server, sehingga CPU/RAM server tetap hemat.
 #
+# Profil memori: LEAN (VPS berbagi / banyak project lain).
+#   - Batas total container = 192M + 144M + 192M + 48M = 576 MB
+#   - MySQL buffer-pool, heap .NET, dan heap Node sengaja dikecilkan.
+#   - Untuk lebih hemat lagi: turunkan MYSQL innoDB buffer-pool ke 32M.
+#
 # Cara pasang di Coolify:
 #   1. New Resource -> Docker Compose (deploy dari Git repo wildan190/latsubnet_app)
 #   2. Set "Docker Compose Location" = /docker-compose.coolify.yml
@@ -29,17 +34,18 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-latsubnet_ppob}
       MYSQL_USER: ${MYSQL_USER:-latsubnet}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-latsubnet_pass}
-    # Tuning untuk VPS RAM rendah (lihat scripts/vps-swap-setup.sh)
+    # Tuning agresif untuk VPS RAM rendah (lihat scripts/vps-swap-setup.sh)
+    # buffer-pool 48M: cukup untuk skala data PPOB; turunkan ke 32M bila perlu.
     command:
-      - --innodb-buffer-pool-size=96M
-      - --innodb-buffer-pool-chunk-size=32M
+      - --innodb-buffer-pool-size=48M
+      - --innodb-buffer-pool-chunk-size=16M
       - --innodb-log-buffer-size=8M
       - --innodb-flush-log-at-trx-commit=2
-      - --max-connections=30
+      - --max-connections=20
       - --thread-cache-size=4
       - --table-open-cache=64
-      - --tmp-table-size=16M
-      - --max-heap-table-size=16M
+      - --tmp-table-size=8M
+      - --max-heap-table-size=8M
       - --performance-schema=OFF
       - --skip-name-resolve
     volumes:
@@ -48,9 +54,9 @@ services:
       resources:
         limits:
           cpus: "0.40"
-          memory: 256M
+          memory: 192M
         reservations:
-          memory: 128M
+          memory: 96M
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 10s
@@ -62,7 +68,7 @@ services:
     restart: unless-stopped
     command: >
       redis-server
-      --maxmemory 48mb
+      --maxmemory 32mb
       --maxmemory-policy allkeys-lru
       --maxmemory-samples 5
       --activedefrag yes
@@ -74,9 +80,9 @@ services:
       resources:
         limits:
           cpus: "0.10"
-          memory: 64M
+          memory: 48M
         reservations:
-          memory: 32M
+          memory: 24M
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -114,19 +120,19 @@ services:
       # WAJIB diganti ke URL publik produksi (dipakai untuk URL webhook & CORS)
       App__PublicBaseUrl: ${App__PublicBaseUrl:-http://localhost:5001}
       App__FrontendUrl: ${App__FrontendUrl:-http://localhost:3000}
-      # Batasi heap .NET + swap-friendly (VPS RAM kecil)
-      DOTNET_GCHeapHardLimit: "0xC000000"
+      # Batasi heap .NET + agresif kembalikan memori ke OS (VPS RAM kecil)
+      DOTNET_GCHeapHardLimit: "0xA000000"   # 160 MB (dari 192 MB)
       DOTNET_GCServer: "0"
       DOTNET_GCConserveMemory: "9"
-      DOTNET_GCHeapHardLimitPercent: "0"
+      DOTNET_TieredPGO: "0"
       DOTNET_EnableWriteXorExecute: "0"
     deploy:
       resources:
         limits:
           cpus: "0.50"
-          memory: 256M
+          memory: 192M
         reservations:
-          memory: 96M
+          memory: 64M
 
   frontend:
     image: ghcr.io/wildan190/latsubnet-frontend:${IMAGE_TAG:-latest}
@@ -138,14 +144,16 @@ services:
     environment:
       # Nilai runtime (Nuxt runtimeConfig.public.apiBase) — boleh diubah tanpa rebuild
       NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-https://api.domain-anda.com/api}
-      NODE_OPTIONS: "--max-old-space-size=96"
+      # Heap V8 dikecilkan (80 MB) + batasi thread pool libuv agar hemat RSS
+      NODE_OPTIONS: "--max-old-space-size=80"
+      UV_THREADPOOL_SIZE: "2"
     deploy:
       resources:
         limits:
           cpus: "0.20"
-          memory: 160M
+          memory: 144M
         reservations:
-          memory: 64M
+          memory: 48M
 
 volumes:
   mysql_data:
