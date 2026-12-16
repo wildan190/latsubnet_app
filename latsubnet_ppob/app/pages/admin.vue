@@ -16,6 +16,7 @@ const loading = ref(true)
 const syncing = ref(false)
 const syncMarkup = ref(1500)
 const syncResultMsg = ref('')
+const syncErrorMsg = ref('')
 const copiedMsg = ref('')
 
 // Deposit Digiflazz state
@@ -90,6 +91,7 @@ onMounted(() => {
 async function syncDigiflazz() {
   syncing.value = true
   syncResultMsg.value = ''
+  syncErrorMsg.value = ''
   try {
     const res = await apiFetch<{ inserted: number, updated: number, totalFetched: number }>(
       `/products/sync-digiflazz?markup=${Math.max(0, syncMarkup.value || 0)}`,
@@ -97,6 +99,9 @@ async function syncDigiflazz() {
     )
     syncResultMsg.value = `Stok Digiflazz tersinkron: ${res.inserted} produk baru, ${res.updated} diperbarui (total ${res.totalFetched}).`
     await loadAll()
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { detail?: string, title?: string } }
+    syncErrorMsg.value = fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal sinkronisasi produk dari Digiflazz.'
   } finally {
     syncing.value = false
   }
@@ -259,10 +264,18 @@ const topCategories = computed(() => {
 
 <template>
   <UContainer class="py-8 space-y-6">
-    <div
-      v-if="!isAdmin"
-      class="max-w-lg mx-auto"
-    >
+    <ClientOnly>
+      <template #fallback>
+        <div class="space-y-4">
+          <USkeleton class="h-12 w-64 rounded-xl" />
+          <USkeleton class="h-40 rounded-xl" />
+        </div>
+      </template>
+
+      <div
+        v-if="!isAdmin"
+        class="max-w-lg mx-auto"
+      >
       <UAlert
         color="warning"
         variant="subtle"
@@ -323,6 +336,14 @@ const topCategories = computed(() => {
         variant="subtle"
         :title="syncResultMsg"
         icon="i-lucide-check-circle"
+      />
+
+      <UAlert
+        v-if="syncErrorMsg"
+        color="error"
+        variant="subtle"
+        :title="syncErrorMsg"
+        icon="i-lucide-alert-circle"
       />
 
       <!-- Summary Cards & Embedded Payment Notification URL -->
@@ -1183,6 +1204,7 @@ const topCategories = computed(() => {
           </div>
         </form>
       </dialog>
-    </template>
+      </template>
+    </ClientOnly>
   </UContainer>
 </template>
