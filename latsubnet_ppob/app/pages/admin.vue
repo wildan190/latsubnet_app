@@ -276,934 +276,934 @@ const topCategories = computed(() => {
         v-if="!isAdmin"
         class="max-w-lg mx-auto"
       >
-      <UAlert
-        color="warning"
-        variant="subtle"
-        icon="i-lucide-shield-alert"
-        title="Akses Admin Diperlukan"
-        description="Silakan login dengan akun Admin (contoh: admin@latsubnet.id / Admin123!) untuk mengakses panel ini."
-      />
-      <div class="mt-4">
-        <UButton
-          to="/auth"
-          color="primary"
-        >
-          Ke Halaman Login
-        </UButton>
-      </div>
-    </div>
-
-    <template v-else>
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 class="text-2xl font-bold">
-            Admin Panel PPOB
-          </h1>
-          <p class="text-sm text-muted">
-            Tarik stok &amp; katalog dari Digiflazz, atur margin harga jual, pantau saldo Digiflazz, order, dan webhook URL.
-          </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex items-center gap-1.5 rounded-md border border-default px-2.5 py-1 text-xs">
-            <label
-              for="sync-markup"
-              class="text-muted whitespace-nowrap"
-            >Markup (Rp):</label>
-            <input
-              id="sync-markup"
-              v-model.number="syncMarkup"
-              type="number"
-              min="0"
-              step="100"
-              class="w-20 bg-transparent font-medium focus:outline-none"
-            >
-          </div>
+        <UAlert
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-shield-alert"
+          title="Akses Admin Diperlukan"
+          description="Silakan login dengan akun Admin (contoh: admin@latsubnet.id / Admin123!) untuk mengakses panel ini."
+        />
+        <div class="mt-4">
           <UButton
+            to="/auth"
             color="primary"
-            icon="i-lucide-refresh-cw"
-            :loading="syncing"
-            @click="syncDigiflazz"
           >
-            Tarik Stok Digiflazz
+            Ke Halaman Login
           </UButton>
         </div>
       </div>
 
-      <UAlert
-        v-if="syncResultMsg"
-        color="success"
-        variant="subtle"
-        :title="syncResultMsg"
-        icon="i-lucide-check-circle"
-      />
+      <template v-else>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-bold">
+              Admin Panel PPOB
+            </h1>
+            <p class="text-sm text-muted">
+              Tarik stok &amp; katalog dari Digiflazz, atur margin harga jual, pantau saldo Digiflazz, order, dan webhook URL.
+            </p>
+          </div>
 
-      <UAlert
-        v-if="syncErrorMsg"
-        color="error"
-        variant="subtle"
-        :title="syncErrorMsg"
-        icon="i-lucide-alert-circle"
-      />
-
-      <!-- Summary Cards & Embedded Payment Notification URL -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <UCard>
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="text-xs text-muted">
-                Saldo Akun Digiflazz
-              </div>
-              <div class="text-2xl font-bold text-primary mt-1">
-                {{ digiflazzBalance ? formatRupiah(digiflazzBalance.balance) : '-' }}
-              </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5 rounded-md border border-default px-2.5 py-1 text-xs">
+              <label
+                for="sync-markup"
+                class="text-muted whitespace-nowrap"
+              >Markup (Rp):</label>
+              <input
+                id="sync-markup"
+                v-model.number="syncMarkup"
+                type="number"
+                min="0"
+                step="100"
+                class="w-20 bg-transparent font-medium focus:outline-none"
+              >
             </div>
             <UButton
-              size="xs"
-              variant="outline"
-              icon="i-lucide-plus-circle"
-              @click="depositTicket = null; depositDialog?.showModal()"
+              color="primary"
+              icon="i-lucide-refresh-cw"
+              :loading="syncing"
+              @click="syncDigiflazz"
             >
-              Tiket Deposit
+              Tarik Stok Digiflazz
             </UButton>
           </div>
-          <div class="text-xs text-muted mt-1">
-            {{ digiflazzBalance?.message }}
-          </div>
-        </UCard>
+        </div>
 
-        <UCard class="lg:col-span-2">
-          <div class="flex items-center justify-between mb-2">
-            <h2 class="text-sm font-semibold flex items-center gap-1.5">
-              <UIcon
-                name="i-lucide-webhook"
-                class="size-4 text-primary"
-              />
-              <span>Embedded Payment Notification &amp; Webhook URLs</span>
-            </h2>
-            <span
-              v-if="copiedMsg"
-              class="text-xs text-success font-medium"
-            >{{ copiedMsg }}</span>
-          </div>
-          <div
-            v-if="webhookConfig"
-            class="space-y-2 text-xs"
-          >
-            <div class="flex items-center justify-between gap-2 rounded-md bg-elevated px-3 py-2">
-              <div class="truncate">
-                <span class="font-semibold">Midtrans Payment Notification URL: </span>
-                <code class="text-primary">{{ webhookConfig.midtransPaymentNotificationUrl }}</code>
+        <UAlert
+          v-if="syncResultMsg"
+          color="success"
+          variant="subtle"
+          :title="syncResultMsg"
+          icon="i-lucide-check-circle"
+        />
+
+        <UAlert
+          v-if="syncErrorMsg"
+          color="error"
+          variant="subtle"
+          :title="syncErrorMsg"
+          icon="i-lucide-alert-circle"
+        />
+
+        <!-- Summary Cards & Embedded Payment Notification URL -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <UCard>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs text-muted">
+                  Saldo Akun Digiflazz
+                </div>
+                <div class="text-2xl font-bold text-primary mt-1">
+                  {{ digiflazzBalance ? formatRupiah(digiflazzBalance.balance) : '-' }}
+                </div>
               </div>
               <UButton
                 size="xs"
-                variant="ghost"
-                icon="i-lucide-copy"
-                @click="copyUrl('Midtrans URL', webhookConfig.midtransPaymentNotificationUrl)"
-              />
+                variant="outline"
+                icon="i-lucide-plus-circle"
+                @click="depositTicket = null; depositDialog?.showModal()"
+              >
+                Tiket Deposit
+              </UButton>
             </div>
-            <div class="flex items-center justify-between gap-2 rounded-md bg-elevated px-3 py-2">
-              <div class="truncate">
-                <span class="font-semibold">Digiflazz Webhook URL: </span>
-                <code class="text-primary">{{ webhookConfig.digiflazzWebhookUrl }}</code>
-              </div>
-              <UButton
-                size="xs"
-                variant="ghost"
-                icon="i-lucide-copy"
-                @click="copyUrl('Digiflazz URL', webhookConfig.digiflazzWebhookUrl)"
-              />
+            <div class="text-xs text-muted mt-1">
+              {{ digiflazzBalance?.message }}
             </div>
-          </div>
-        </UCard>
-      </div>
+          </UCard>
 
-      <!-- KPI Summary Cards -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <UCard>
-          <div class="text-xs text-muted">
-            Total Omzet (Lunas)
-          </div>
-          <div class="text-xl font-bold text-primary mt-1">
-            {{ formatRupiah(totalRevenue) }}
-          </div>
-          <div class="text-xs text-muted mt-1">
-            Dari {{ paidOrders.length }} transaksi lunas
-          </div>
-        </UCard>
-
-        <UCard>
-          <div class="text-xs text-muted">
-            Estimasi Profit
-          </div>
-          <div class="text-xl font-bold text-success mt-1">
-            {{ formatRupiah(totalProfit) }}
-          </div>
-          <div class="text-xs text-muted mt-1">
-            Margin transaksi sukses
-          </div>
-        </UCard>
-
-        <UCard>
-          <div class="text-xs text-muted">
-            Total Transaksi
-          </div>
-          <div class="text-xl font-bold mt-1">
-            {{ orders.length }}
-          </div>
-          <div class="text-xs text-muted mt-1">
-            {{ statusBreakdown.segments[0]?.count ?? 0 }} sukses • {{ statusBreakdown.segments[2]?.count ?? 0 }} gagal
-          </div>
-        </UCard>
-
-        <UCard>
-          <div class="text-xs text-muted">
-            Produk Aktif Digiflazz
-          </div>
-          <div class="text-xl font-bold mt-1">
-            {{ activeProductsCount }} / {{ products.length }}
-          </div>
-          <div class="text-xs text-muted mt-1">
-            Tersedia di etalase
-          </div>
-        </UCard>
-      </div>
-
-      <!-- Dashboard Charts -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- 7-Day Revenue & Order Bar Chart -->
-        <UCard class="lg:col-span-6">
-          <template #header>
-            <div class="flex items-center justify-between">
+          <UCard class="lg:col-span-2">
+            <div class="flex items-center justify-between mb-2">
               <h2 class="text-sm font-semibold flex items-center gap-1.5">
                 <UIcon
-                  name="i-lucide-bar-chart-3"
+                  name="i-lucide-webhook"
                   class="size-4 text-primary"
                 />
-                <span>Tren Omzet &amp; Order (7 Hari Terakhir)</span>
+                <span>Embedded Payment Notification &amp; Webhook URLs</span>
               </h2>
-              <span class="text-xs text-muted">Harian</span>
+              <span
+                v-if="copiedMsg"
+                class="text-xs text-success font-medium"
+              >{{ copiedMsg }}</span>
             </div>
-          </template>
-
-          <div class="h-44 flex items-end justify-between gap-2 pt-4">
             <div
-              v-for="day in dailyTrend"
-              :key="day.key"
-              class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group"
-              :title="`${day.label}: ${day.count} order (${formatRupiah(day.revenue)})`"
+              v-if="webhookConfig"
+              class="space-y-2 text-xs"
             >
-              <span class="text-[10px] font-medium text-muted opacity-0 group-hover:opacity-100 transition-opacity">
-                {{ day.count }}x
-              </span>
-              <div class="w-full max-w-10 flex items-end justify-center h-28 bg-elevated rounded-md overflow-hidden p-0.5">
-                <div
-                  class="w-full rounded-sm transition-all duration-300"
-                  :class="day.revenue > 0 ? 'bg-primary' : day.count > 0 ? 'bg-secondary' : 'bg-muted/30'"
-                  :style="{ height: `${day.heightPct}%` }"
+              <div class="flex items-center justify-between gap-2 rounded-md bg-elevated px-3 py-2">
+                <div class="truncate">
+                  <span class="font-semibold">Midtrans Payment Notification URL: </span>
+                  <code class="text-primary">{{ webhookConfig.midtransPaymentNotificationUrl }}</code>
+                </div>
+                <UButton
+                  size="xs"
+                  variant="ghost"
+                  icon="i-lucide-copy"
+                  @click="copyUrl('Midtrans URL', webhookConfig.midtransPaymentNotificationUrl)"
                 />
               </div>
-              <span class="text-[11px] text-muted whitespace-nowrap">
-                {{ day.label }}
-              </span>
-            </div>
-          </div>
-        </UCard>
-
-        <!-- Status Donut Chart -->
-        <UCard class="lg:col-span-3">
-          <template #header>
-            <h2 class="text-sm font-semibold flex items-center gap-1.5">
-              <UIcon
-                name="i-lucide-pie-chart"
-                class="size-4 text-primary"
-              />
-              <span>Status Transaksi</span>
-            </h2>
-          </template>
-
-          <div class="flex flex-col items-center justify-center gap-4 py-1">
-            <div class="relative size-28">
-              <svg
-                viewBox="0 0 100 100"
-                class="size-full -rotate-90"
-              >
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="36"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="12"
-                  class="text-muted/20"
+              <div class="flex items-center justify-between gap-2 rounded-md bg-elevated px-3 py-2">
+                <div class="truncate">
+                  <span class="font-semibold">Digiflazz Webhook URL: </span>
+                  <code class="text-primary">{{ webhookConfig.digiflazzWebhookUrl }}</code>
+                </div>
+                <UButton
+                  size="xs"
+                  variant="ghost"
+                  icon="i-lucide-copy"
+                  @click="copyUrl('Digiflazz URL', webhookConfig.digiflazzWebhookUrl)"
                 />
-                <circle
+              </div>
+            </div>
+          </UCard>
+        </div>
+
+        <!-- KPI Summary Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <UCard>
+            <div class="text-xs text-muted">
+              Total Omzet (Lunas)
+            </div>
+            <div class="text-xl font-bold text-primary mt-1">
+              {{ formatRupiah(totalRevenue) }}
+            </div>
+            <div class="text-xs text-muted mt-1">
+              Dari {{ paidOrders.length }} transaksi lunas
+            </div>
+          </UCard>
+
+          <UCard>
+            <div class="text-xs text-muted">
+              Estimasi Profit
+            </div>
+            <div class="text-xl font-bold text-success mt-1">
+              {{ formatRupiah(totalProfit) }}
+            </div>
+            <div class="text-xs text-muted mt-1">
+              Margin transaksi sukses
+            </div>
+          </UCard>
+
+          <UCard>
+            <div class="text-xs text-muted">
+              Total Transaksi
+            </div>
+            <div class="text-xl font-bold mt-1">
+              {{ orders.length }}
+            </div>
+            <div class="text-xs text-muted mt-1">
+              {{ statusBreakdown.segments[0]?.count ?? 0 }} sukses • {{ statusBreakdown.segments[2]?.count ?? 0 }} gagal
+            </div>
+          </UCard>
+
+          <UCard>
+            <div class="text-xs text-muted">
+              Produk Aktif Digiflazz
+            </div>
+            <div class="text-xl font-bold mt-1">
+              {{ activeProductsCount }} / {{ products.length }}
+            </div>
+            <div class="text-xs text-muted mt-1">
+              Tersedia di etalase
+            </div>
+          </UCard>
+        </div>
+
+        <!-- Dashboard Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- 7-Day Revenue & Order Bar Chart -->
+          <UCard class="lg:col-span-6">
+            <template #header>
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-semibold flex items-center gap-1.5">
+                  <UIcon
+                    name="i-lucide-bar-chart-3"
+                    class="size-4 text-primary"
+                  />
+                  <span>Tren Omzet &amp; Order (7 Hari Terakhir)</span>
+                </h2>
+                <span class="text-xs text-muted">Harian</span>
+              </div>
+            </template>
+
+            <div class="h-44 flex items-end justify-between gap-2 pt-4">
+              <div
+                v-for="day in dailyTrend"
+                :key="day.key"
+                class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group"
+                :title="`${day.label}: ${day.count} order (${formatRupiah(day.revenue)})`"
+              >
+                <span class="text-[10px] font-medium text-muted opacity-0 group-hover:opacity-100 transition-opacity">
+                  {{ day.count }}x
+                </span>
+                <div class="w-full max-w-10 flex items-end justify-center h-28 bg-elevated rounded-md overflow-hidden p-0.5">
+                  <div
+                    class="w-full rounded-sm transition-all duration-300"
+                    :class="day.revenue > 0 ? 'bg-primary' : day.count > 0 ? 'bg-secondary' : 'bg-muted/30'"
+                    :style="{ height: `${day.heightPct}%` }"
+                  />
+                </div>
+                <span class="text-[11px] text-muted whitespace-nowrap">
+                  {{ day.label }}
+                </span>
+              </div>
+            </div>
+          </UCard>
+
+          <!-- Status Donut Chart -->
+          <UCard class="lg:col-span-3">
+            <template #header>
+              <h2 class="text-sm font-semibold flex items-center gap-1.5">
+                <UIcon
+                  name="i-lucide-pie-chart"
+                  class="size-4 text-primary"
+                />
+                <span>Status Transaksi</span>
+              </h2>
+            </template>
+
+            <div class="flex flex-col items-center justify-center gap-4 py-1">
+              <div class="relative size-28">
+                <svg
+                  viewBox="0 0 100 100"
+                  class="size-full -rotate-90"
+                >
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="36"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="12"
+                    class="text-muted/20"
+                  />
+                  <circle
+                    v-for="seg in statusBreakdown.segments"
+                    :key="seg.label"
+                    cx="50"
+                    cy="50"
+                    r="36"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="12"
+                    :class="seg.colorClass"
+                    :stroke-dasharray="seg.dashArray"
+                    :stroke-dashoffset="seg.dashOffset"
+                  />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span class="text-lg font-bold">{{ statusBreakdown.total }}</span>
+                  <span class="text-[10px] text-muted">Order</span>
+                </div>
+              </div>
+
+              <div class="w-full space-y-1 text-xs">
+                <div
                   v-for="seg in statusBreakdown.segments"
                   :key="seg.label"
-                  cx="50"
-                  cy="50"
-                  r="36"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="12"
-                  :class="seg.colorClass"
-                  :stroke-dasharray="seg.dashArray"
-                  :stroke-dashoffset="seg.dashOffset"
+                  class="flex items-center justify-between"
+                >
+                  <span class="flex items-center gap-1.5">
+                    <span
+                      class="inline-block size-2 rounded-full bg-current"
+                      :class="seg.colorClass"
+                    />
+                    <span>{{ seg.label }}</span>
+                  </span>
+                  <span class="font-semibold">{{ seg.count }} ({{ seg.pct }}%)</span>
+                </div>
+              </div>
+            </div>
+          </UCard>
+
+          <!-- Top Product Categories -->
+          <UCard class="lg:col-span-3">
+            <template #header>
+              <h2 class="text-sm font-semibold flex items-center gap-1.5">
+                <UIcon
+                  name="i-lucide-trending-up"
+                  class="size-4 text-primary"
                 />
-              </svg>
-              <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span class="text-lg font-bold">{{ statusBreakdown.total }}</span>
-                <span class="text-[10px] text-muted">Order</span>
-              </div>
-            </div>
+                <span>Kategori Terlaris</span>
+              </h2>
+            </template>
 
-            <div class="w-full space-y-1 text-xs">
-              <div
-                v-for="seg in statusBreakdown.segments"
-                :key="seg.label"
-                class="flex items-center justify-between"
-              >
-                <span class="flex items-center gap-1.5">
-                  <span
-                    class="inline-block size-2 rounded-full bg-current"
-                    :class="seg.colorClass"
-                  />
-                  <span>{{ seg.label }}</span>
-                </span>
-                <span class="font-semibold">{{ seg.count }} ({{ seg.pct }}%)</span>
-              </div>
-            </div>
-          </div>
-        </UCard>
-
-        <!-- Top Product Categories -->
-        <UCard class="lg:col-span-3">
-          <template #header>
-            <h2 class="text-sm font-semibold flex items-center gap-1.5">
-              <UIcon
-                name="i-lucide-trending-up"
-                class="size-4 text-primary"
-              />
-              <span>Kategori Terlaris</span>
-            </h2>
-          </template>
-
-          <div
-            v-if="topCategories.length === 0"
-            class="text-xs text-muted py-10 text-center"
-          >
-            Belum ada data transaksi.
-          </div>
-          <div
-            v-else
-            class="space-y-3"
-          >
             <div
-              v-for="cat in topCategories"
-              :key="cat.category"
-              class="space-y-1 text-xs"
+              v-if="topCategories.length === 0"
+              class="text-xs text-muted py-10 text-center"
             >
-              <div class="flex items-center justify-between">
-                <span class="font-medium truncate">{{ cat.category }}</span>
-                <span class="text-muted">{{ cat.count }} order</span>
-              </div>
-              <div class="h-2 w-full rounded-full bg-elevated overflow-hidden">
-                <div
-                  class="h-full rounded-full bg-primary transition-all duration-300"
-                  :style="{ width: `${cat.pct}%` }"
-                />
+              Belum ada data transaksi.
+            </div>
+            <div
+              v-else
+              class="space-y-3"
+            >
+              <div
+                v-for="cat in topCategories"
+                :key="cat.category"
+                class="space-y-1 text-xs"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="font-medium truncate">{{ cat.category }}</span>
+                  <span class="text-muted">{{ cat.count }} order</span>
+                </div>
+                <div class="h-2 w-full rounded-full bg-elevated overflow-hidden">
+                  <div
+                    class="h-full rounded-full bg-primary transition-all duration-300"
+                    :style="{ width: `${cat.pct}%` }"
+                  />
+                </div>
               </div>
             </div>
+          </UCard>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex gap-2 border-b border-default pb-2">
+          <UButton
+            :variant="activeTab === 'products' ? 'solid' : 'ghost'"
+            size="sm"
+            @click="activeTab = 'products'"
+          >
+            Produk ({{ products.length }})
+          </UButton>
+          <UButton
+            :variant="activeTab === 'orders' ? 'solid' : 'ghost'"
+            size="sm"
+            @click="activeTab = 'orders'"
+          >
+            Semua Order ({{ orders.length }})
+          </UButton>
+          <UButton
+            :variant="activeTab === 'logs' ? 'solid' : 'ghost'"
+            size="sm"
+            @click="activeTab = 'logs'"
+          >
+            Log Transaksi ({{ logs.length }})
+          </UButton>
+        </div>
+
+        <!-- Products Table -->
+        <UCard v-if="activeTab === 'products'">
+          <div
+            tabindex="0"
+            role="region"
+            aria-label="Daftar Produk"
+            class="table-wrapper"
+          >
+            <table class="ppob-table text-sm">
+              <thead>
+                <tr class="border-b border-default text-left text-xs text-muted">
+                  <th class="py-2 px-3">
+                    SKU
+                  </th>
+                  <th class="py-2 px-3">
+                    Nama Produk
+                  </th>
+                  <th class="py-2 px-3">
+                    Kategori
+                  </th>
+                  <th class="py-2 px-3">
+                    Modal (Digiflazz)
+                  </th>
+                  <th class="py-2 px-3">
+                    Harga Jual
+                  </th>
+                  <th class="py-2 px-3">
+                    Stok Digiflazz
+                  </th>
+                  <th class="py-2 px-3">
+                    Status
+                  </th>
+                  <th class="py-2 px-3">
+                    Aksi
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="p in products"
+                  :key="p.id"
+                  class="border-b border-default/60"
+                >
+                  <td
+                    data-label="SKU"
+                    class="py-2 px-3 font-mono text-xs"
+                  >
+                    {{ p.buyerSkuCode }}
+                  </td>
+                  <td
+                    data-label="Nama Produk"
+                    class="py-2 px-3 font-medium"
+                  >
+                    {{ p.name }}
+                  </td>
+                  <td
+                    data-label="Kategori"
+                    class="py-2 px-3"
+                  >
+                    {{ p.category }}
+                  </td>
+                  <td
+                    data-label="Modal (Digiflazz)"
+                    class="py-2 px-3"
+                  >
+                    {{ formatRupiah(p.basePrice) }}
+                  </td>
+                  <td
+                    data-label="Harga Jual"
+                    class="py-2 px-3 font-semibold text-primary"
+                  >
+                    {{ formatRupiah(p.sellingPrice) }}
+                  </td>
+                  <td
+                    data-label="Stok Digiflazz"
+                    class="py-2 px-3"
+                  >
+                    <UBadge
+                      :color="p.unlimitedStock || p.stock > 0 ? 'info' : 'error'"
+                      variant="subtle"
+                      size="xs"
+                    >
+                      {{ p.unlimitedStock ? 'Unlimited' : (p.stock > 0 ? `Stok: ${p.stock}` : 'Habis') }}
+                    </UBadge>
+                  </td>
+                  <td
+                    data-label="Status"
+                    class="py-2 px-3"
+                  >
+                    <UBadge
+                      :color="p.isActive ? 'success' : 'neutral'"
+                      variant="subtle"
+                      size="xs"
+                    >
+                      {{ p.isActive ? 'Aktif' : 'Nonaktif' }}
+                    </UBadge>
+                  </td>
+                  <td
+                    data-label="Aksi"
+                    class="py-2 px-3 flex gap-1"
+                  >
+                    <UButton
+                      size="xs"
+                      variant="outline"
+                      @click="openEditModal(p)"
+                    >
+                      Edit
+                    </UButton>
+                    <UButton
+                      size="xs"
+                      variant="outline"
+                      color="error"
+                      @click="confirmDelete(p)"
+                    >
+                      Hapus
+                    </UButton>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </UCard>
-      </div>
 
-      <!-- Tabs -->
-      <div class="flex gap-2 border-b border-default pb-2">
-        <UButton
-          :variant="activeTab === 'products' ? 'solid' : 'ghost'"
-          size="sm"
-          @click="activeTab = 'products'"
-        >
-          Produk ({{ products.length }})
-        </UButton>
-        <UButton
-          :variant="activeTab === 'orders' ? 'solid' : 'ghost'"
-          size="sm"
-          @click="activeTab = 'orders'"
-        >
-          Semua Order ({{ orders.length }})
-        </UButton>
-        <UButton
-          :variant="activeTab === 'logs' ? 'solid' : 'ghost'"
-          size="sm"
-          @click="activeTab = 'logs'"
-        >
-          Log Transaksi ({{ logs.length }})
-        </UButton>
-      </div>
+        <!-- Orders Table -->
+        <UCard v-if="activeTab === 'orders'">
+          <div
+            tabindex="0"
+            role="region"
+            aria-label="Semua Pesanan"
+            class="table-wrapper"
+          >
+            <table class="ppob-table text-sm">
+              <thead>
+                <tr class="border-b border-default text-left text-xs text-muted">
+                  <th class="py-2 px-3">
+                    Kode
+                  </th>
+                  <th class="py-2 px-3">
+                    Produk
+                  </th>
+                  <th class="py-2 px-3">
+                    Tujuan
+                  </th>
+                  <th class="py-2 px-3">
+                    Total
+                  </th>
+                  <th class="py-2 px-3">
+                    Bayar
+                  </th>
+                  <th class="py-2 px-3">
+                    Digiflazz
+                  </th>
+                  <th class="py-2 px-3">
+                    Aksi
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="o in orders"
+                  :key="o.id"
+                  class="border-b border-default/60"
+                >
+                  <td
+                    data-label="Kode"
+                    class="py-2 px-3 font-mono text-xs"
+                  >
+                    {{ o.orderCode }}
+                  </td>
+                  <td
+                    data-label="Produk"
+                    class="py-2 px-3"
+                  >
+                    {{ o.productName }}
+                  </td>
+                  <td
+                    data-label="Tujuan"
+                    class="py-2 px-3 font-mono text-xs"
+                  >
+                    {{ o.customerNo }}
+                  </td>
+                  <td
+                    data-label="Total"
+                    class="py-2 px-3 font-semibold"
+                  >
+                    {{ formatRupiah(o.amount) }}
+                  </td>
+                  <td
+                    data-label="Bayar"
+                    class="py-2 px-3"
+                  >
+                    <UBadge
+                      :color="o.paymentStatus === 'Paid' ? 'success' : 'warning'"
+                      variant="subtle"
+                      size="xs"
+                    >
+                      {{ o.paymentStatus }}
+                    </UBadge>
+                  </td>
+                  <td
+                    data-label="Digiflazz"
+                    class="py-2 px-3"
+                  >
+                    <UBadge
+                      :color="o.digiflazzStatus === 'Success' ? 'success' : o.digiflazzStatus === 'Failed' ? 'error' : 'neutral'"
+                      variant="subtle"
+                      size="xs"
+                    >
+                      {{ o.digiflazzStatus }}
+                    </UBadge>
+                  </td>
+                  <td
+                    data-label="Aksi"
+                    class="py-2 px-3"
+                  >
+                    <UButton
+                      :to="`/orders/${o.orderCode}`"
+                      size="xs"
+                      variant="outline"
+                    >
+                      Detail
+                    </UButton>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </UCard>
 
-      <!-- Products Table -->
-      <UCard v-if="activeTab === 'products'">
-        <div
-          tabindex="0"
-          role="region"
-          aria-label="Daftar Produk"
-          class="table-wrapper"
-        >
-          <table class="ppob-table text-sm">
-            <thead>
-              <tr class="border-b border-default text-left text-xs text-muted">
-                <th class="py-2 px-3">
-                  SKU
-                </th>
-                <th class="py-2 px-3">
-                  Nama Produk
-                </th>
-                <th class="py-2 px-3">
-                  Kategori
-                </th>
-                <th class="py-2 px-3">
-                  Modal (Digiflazz)
-                </th>
-                <th class="py-2 px-3">
-                  Harga Jual
-                </th>
-                <th class="py-2 px-3">
-                  Stok Digiflazz
-                </th>
-                <th class="py-2 px-3">
-                  Status
-                </th>
-                <th class="py-2 px-3">
-                  Aksi
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="p in products"
-                :key="p.id"
-                class="border-b border-default/60"
-              >
-                <td
-                  data-label="SKU"
-                  class="py-2 px-3 font-mono text-xs"
+        <!-- Logs Table -->
+        <UCard v-if="activeTab === 'logs'">
+          <div
+            tabindex="0"
+            role="region"
+            aria-label="Log Transaksi"
+            class="table-wrapper"
+          >
+            <table class="ppob-table text-sm">
+              <thead>
+                <tr class="border-b border-default text-left text-xs text-muted">
+                  <th class="py-2 px-3">
+                    Waktu
+                  </th>
+                  <th class="py-2 px-3">
+                    Event
+                  </th>
+                  <th class="py-2 px-3">
+                    Source
+                  </th>
+                  <th class="py-2 px-3">
+                    Status
+                  </th>
+                  <th class="py-2 px-3">
+                    Pesan
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="l in logs"
+                  :key="l.id"
+                  class="border-b border-default/60"
                 >
-                  {{ p.buyerSkuCode }}
-                </td>
-                <td
-                  data-label="Nama Produk"
-                  class="py-2 px-3 font-medium"
-                >
-                  {{ p.name }}
-                </td>
-                <td
-                  data-label="Kategori"
-                  class="py-2 px-3"
-                >
-                  {{ p.category }}
-                </td>
-                <td
-                  data-label="Modal (Digiflazz)"
-                  class="py-2 px-3"
-                >
-                  {{ formatRupiah(p.basePrice) }}
-                </td>
-                <td
-                  data-label="Harga Jual"
-                  class="py-2 px-3 font-semibold text-primary"
-                >
-                  {{ formatRupiah(p.sellingPrice) }}
-                </td>
-                <td
-                  data-label="Stok Digiflazz"
-                  class="py-2 px-3"
-                >
-                  <UBadge
-                    :color="p.unlimitedStock || p.stock > 0 ? 'info' : 'error'"
-                    variant="subtle"
-                    size="xs"
+                  <td
+                    data-label="Waktu"
+                    class="py-2 px-3 text-xs"
                   >
-                    {{ p.unlimitedStock ? 'Unlimited' : (p.stock > 0 ? `Stok: ${p.stock}` : 'Habis') }}
-                  </UBadge>
-                </td>
-                <td
-                  data-label="Status"
-                  class="py-2 px-3"
-                >
-                  <UBadge
-                    :color="p.isActive ? 'success' : 'neutral'"
-                    variant="subtle"
-                    size="xs"
+                    {{ new Date(l.createdAt).toLocaleString('id-ID') }}
+                  </td>
+                  <td
+                    data-label="Event"
+                    class="py-2 px-3 font-semibold"
                   >
-                    {{ p.isActive ? 'Aktif' : 'Nonaktif' }}
-                  </UBadge>
-                </td>
-                <td
-                  data-label="Aksi"
-                  class="py-2 px-3 flex gap-1"
-                >
-                  <UButton
-                    size="xs"
-                    variant="outline"
-                    @click="openEditModal(p)"
+                    {{ l.eventType }}
+                  </td>
+                  <td
+                    data-label="Source"
+                    class="py-2 px-3"
                   >
-                    Edit
-                  </UButton>
-                  <UButton
-                    size="xs"
-                    variant="outline"
-                    color="error"
-                    @click="confirmDelete(p)"
+                    {{ l.source }}
+                  </td>
+                  <td
+                    data-label="Status"
+                    class="py-2 px-3"
                   >
-                    Hapus
-                  </UButton>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </UCard>
+                    <UBadge
+                      size="xs"
+                      variant="subtle"
+                    >
+                      {{ l.status }}
+                    </UBadge>
+                  </td>
+                  <td
+                    data-label="Pesan"
+                    class="py-2 px-3 text-xs"
+                  >
+                    {{ l.message }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </UCard>
 
-      <!-- Orders Table -->
-      <UCard v-if="activeTab === 'orders'">
-        <div
-          tabindex="0"
-          role="region"
-          aria-label="Semua Pesanan"
-          class="table-wrapper"
+        <!-- Native Product Form Dialog -->
+        <dialog
+          ref="productDialog"
+          aria-labelledby="product-dialog-title"
+          class="m-auto rounded-xl border border-default bg-default p-6 w-full max-w-lg shadow-xl"
         >
-          <table class="ppob-table text-sm">
-            <thead>
-              <tr class="border-b border-default text-left text-xs text-muted">
-                <th class="py-2 px-3">
-                  Kode
-                </th>
-                <th class="py-2 px-3">
-                  Produk
-                </th>
-                <th class="py-2 px-3">
-                  Tujuan
-                </th>
-                <th class="py-2 px-3">
-                  Total
-                </th>
-                <th class="py-2 px-3">
-                  Bayar
-                </th>
-                <th class="py-2 px-3">
-                  Digiflazz
-                </th>
-                <th class="py-2 px-3">
-                  Aksi
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="o in orders"
-                :key="o.id"
-                class="border-b border-default/60"
-              >
-                <td
-                  data-label="Kode"
-                  class="py-2 px-3 font-mono text-xs"
+          <h1
+            id="product-dialog-title"
+            class="text-lg font-bold mb-1"
+          >
+            Atur Harga Jual Produk Digiflazz
+          </h1>
+          <p class="text-xs text-muted mb-4">
+            Harga modal &amp; stok disinkronkan otomatis dari Digiflazz. Atur harga jual dan status di toko Anda.
+          </p>
+          <form
+            class="space-y-3"
+            @submit.prevent="saveProduct"
+          >
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  for="p-sku"
+                  class="block text-xs font-medium mb-1"
+                >SKU Digiflazz</label>
+                <input
+                  id="p-sku"
+                  v-model="form.buyerSkuCode"
+                  disabled
+                  class="w-full rounded-md border border-default bg-elevated px-3 py-1.5 text-sm opacity-80"
                 >
-                  {{ o.orderCode }}
-                </td>
-                <td
-                  data-label="Produk"
-                  class="py-2 px-3"
+              </div>
+              <div>
+                <label
+                  for="p-cat"
+                  class="block text-xs font-medium mb-1"
+                >Kategori</label>
+                <input
+                  id="p-cat"
+                  v-model="form.category"
+                  required
+                  class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
                 >
-                  {{ o.productName }}
-                </td>
-                <td
-                  data-label="Tujuan"
-                  class="py-2 px-3 font-mono text-xs"
-                >
-                  {{ o.customerNo }}
-                </td>
-                <td
-                  data-label="Total"
-                  class="py-2 px-3 font-semibold"
-                >
-                  {{ formatRupiah(o.amount) }}
-                </td>
-                <td
-                  data-label="Bayar"
-                  class="py-2 px-3"
-                >
-                  <UBadge
-                    :color="o.paymentStatus === 'Paid' ? 'success' : 'warning'"
-                    variant="subtle"
-                    size="xs"
-                  >
-                    {{ o.paymentStatus }}
-                  </UBadge>
-                </td>
-                <td
-                  data-label="Digiflazz"
-                  class="py-2 px-3"
-                >
-                  <UBadge
-                    :color="o.digiflazzStatus === 'Success' ? 'success' : o.digiflazzStatus === 'Failed' ? 'error' : 'neutral'"
-                    variant="subtle"
-                    size="xs"
-                  >
-                    {{ o.digiflazzStatus }}
-                  </UBadge>
-                </td>
-                <td
-                  data-label="Aksi"
-                  class="py-2 px-3"
-                >
-                  <UButton
-                    :to="`/orders/${o.orderCode}`"
-                    size="xs"
-                    variant="outline"
-                  >
-                    Detail
-                  </UButton>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </UCard>
-
-      <!-- Logs Table -->
-      <UCard v-if="activeTab === 'logs'">
-        <div
-          tabindex="0"
-          role="region"
-          aria-label="Log Transaksi"
-          class="table-wrapper"
-        >
-          <table class="ppob-table text-sm">
-            <thead>
-              <tr class="border-b border-default text-left text-xs text-muted">
-                <th class="py-2 px-3">
-                  Waktu
-                </th>
-                <th class="py-2 px-3">
-                  Event
-                </th>
-                <th class="py-2 px-3">
-                  Source
-                </th>
-                <th class="py-2 px-3">
-                  Status
-                </th>
-                <th class="py-2 px-3">
-                  Pesan
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="l in logs"
-                :key="l.id"
-                class="border-b border-default/60"
-              >
-                <td
-                  data-label="Waktu"
-                  class="py-2 px-3 text-xs"
-                >
-                  {{ new Date(l.createdAt).toLocaleString('id-ID') }}
-                </td>
-                <td
-                  data-label="Event"
-                  class="py-2 px-3 font-semibold"
-                >
-                  {{ l.eventType }}
-                </td>
-                <td
-                  data-label="Source"
-                  class="py-2 px-3"
-                >
-                  {{ l.source }}
-                </td>
-                <td
-                  data-label="Status"
-                  class="py-2 px-3"
-                >
-                  <UBadge
-                    size="xs"
-                    variant="subtle"
-                  >
-                    {{ l.status }}
-                  </UBadge>
-                </td>
-                <td
-                  data-label="Pesan"
-                  class="py-2 px-3 text-xs"
-                >
-                  {{ l.message }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </UCard>
-
-      <!-- Native Product Form Dialog -->
-      <dialog
-        ref="productDialog"
-        aria-labelledby="product-dialog-title"
-        class="m-auto rounded-xl border border-default bg-default p-6 w-full max-w-lg shadow-xl"
-      >
-        <h1
-          id="product-dialog-title"
-          class="text-lg font-bold mb-1"
-        >
-          Atur Harga Jual Produk Digiflazz
-        </h1>
-        <p class="text-xs text-muted mb-4">
-          Harga modal &amp; stok disinkronkan otomatis dari Digiflazz. Atur harga jual dan status di toko Anda.
-        </p>
-        <form
-          class="space-y-3"
-          @submit.prevent="saveProduct"
-        >
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                for="p-sku"
-                class="block text-xs font-medium mb-1"
-              >SKU Digiflazz</label>
-              <input
-                id="p-sku"
-                v-model="form.buyerSkuCode"
-                disabled
-                class="w-full rounded-md border border-default bg-elevated px-3 py-1.5 text-sm opacity-80"
-              >
+              </div>
             </div>
             <div>
               <label
-                for="p-cat"
+                for="p-name"
                 class="block text-xs font-medium mb-1"
-              >Kategori</label>
+              >Nama Produk</label>
               <input
-                id="p-cat"
-                v-model="form.category"
+                id="p-name"
+                v-model="form.name"
                 required
                 class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
               >
             </div>
-          </div>
-          <div>
-            <label
-              for="p-name"
-              class="block text-xs font-medium mb-1"
-            >Nama Produk</label>
-            <input
-              id="p-name"
-              v-model="form.name"
-              required
-              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
-            >
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                for="p-base"
-                class="block text-xs font-medium mb-1"
-              >Harga Modal Digiflazz (Rp)</label>
-              <input
-                id="p-base"
-                v-model.number="form.basePrice"
-                type="number"
-                disabled
-                class="w-full rounded-md border border-default bg-elevated px-3 py-1.5 text-sm opacity-80"
-              >
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  for="p-base"
+                  class="block text-xs font-medium mb-1"
+                >Harga Modal Digiflazz (Rp)</label>
+                <input
+                  id="p-base"
+                  v-model.number="form.basePrice"
+                  type="number"
+                  disabled
+                  class="w-full rounded-md border border-default bg-elevated px-3 py-1.5 text-sm opacity-80"
+                >
+              </div>
+              <div>
+                <label
+                  for="p-sell"
+                  class="block text-xs font-medium mb-1"
+                >Harga Jual Toko (Rp)</label>
+                <input
+                  id="p-sell"
+                  v-model.number="form.sellingPrice"
+                  type="number"
+                  min="100"
+                  required
+                  class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+                >
+              </div>
             </div>
-            <div>
-              <label
-                for="p-sell"
-                class="block text-xs font-medium mb-1"
-              >Harga Jual Toko (Rp)</label>
+            <div class="flex items-center gap-2">
               <input
-                id="p-sell"
-                v-model.number="form.sellingPrice"
-                type="number"
-                min="100"
-                required
-                class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+                id="p-active"
+                v-model="form.isActive"
+                type="checkbox"
               >
+              <label
+                for="p-active"
+                class="text-sm"
+              >Produk Aktif</label>
             </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <input
-              id="p-active"
-              v-model="form.isActive"
-              type="checkbox"
-            >
-            <label
-              for="p-active"
-              class="text-sm"
-            >Produk Aktif</label>
-          </div>
-          <div class="flex justify-end gap-2 pt-3">
+            <div class="flex justify-end gap-2 pt-3">
+              <UButton
+                type="button"
+                variant="outline"
+                color="neutral"
+                @click="productDialog?.close()"
+              >
+                Batal
+              </UButton>
+              <UButton
+                type="submit"
+                color="primary"
+              >
+                Simpan
+              </UButton>
+            </div>
+          </form>
+        </dialog>
+
+        <!-- Native Delete Confirmation Dialog -->
+        <dialog
+          ref="deleteDialog"
+          aria-labelledby="delete-dialog-title"
+          class="m-auto rounded-xl border border-default bg-default p-6 w-full max-w-sm shadow-xl"
+        >
+          <h1
+            id="delete-dialog-title"
+            class="text-lg font-bold"
+          >
+            Hapus Produk?
+          </h1>
+          <p class="text-sm text-muted mt-2">
+            Produk <strong>{{ productToDelete?.name }}</strong> akan dihapus atau dinonaktifkan jika sudah memiliki riwayat order.
+          </p>
+          <div class="flex justify-end gap-2 mt-5">
             <UButton
               type="button"
               variant="outline"
               color="neutral"
-              @click="productDialog?.close()"
+              autofocus
+              @click="deleteDialog?.close()"
             >
               Batal
             </UButton>
             <UButton
-              type="submit"
-              color="primary"
-            >
-              Simpan
-            </UButton>
-          </div>
-        </form>
-      </dialog>
-
-      <!-- Native Delete Confirmation Dialog -->
-      <dialog
-        ref="deleteDialog"
-        aria-labelledby="delete-dialog-title"
-        class="m-auto rounded-xl border border-default bg-default p-6 w-full max-w-sm shadow-xl"
-      >
-        <h1
-          id="delete-dialog-title"
-          class="text-lg font-bold"
-        >
-          Hapus Produk?
-        </h1>
-        <p class="text-sm text-muted mt-2">
-          Produk <strong>{{ productToDelete?.name }}</strong> akan dihapus atau dinonaktifkan jika sudah memiliki riwayat order.
-        </p>
-        <div class="flex justify-end gap-2 mt-5">
-          <UButton
-            type="button"
-            variant="outline"
-            color="neutral"
-            autofocus
-            @click="deleteDialog?.close()"
-          >
-            Batal
-          </UButton>
-          <UButton
-            type="button"
-            color="error"
-            @click="executeDelete"
-          >
-            Hapus
-          </UButton>
-        </div>
-      </dialog>
-
-      <!-- Native Digiflazz Deposit Dialog -->
-      <dialog
-        ref="depositDialog"
-        aria-labelledby="deposit-dialog-title"
-        class="m-auto rounded-xl border border-default bg-default p-6 w-full max-w-md shadow-xl"
-      >
-        <h1
-          id="deposit-dialog-title"
-          class="text-lg font-bold mb-1"
-        >
-          Request Tiket Deposit Digiflazz
-        </h1>
-        <p class="text-xs text-muted mb-4">
-          Buat tiket deposit ke Digiflazz (`POST /v1/deposit`). Transfer sesuai nominal unik &amp; berita acara.
-        </p>
-
-        <form
-          class="space-y-3"
-          @submit.prevent="requestDeposit"
-        >
-          <div>
-            <label
-              for="dep-amount"
-              class="block text-xs font-medium mb-1"
-            >Nominal Deposit (Rp)</label>
-            <input
-              id="dep-amount"
-              v-model.number="depositForm.amount"
-              type="number"
-              min="10000"
-              step="1000"
-              required
-              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
-            >
-          </div>
-          <div>
-            <label
-              for="dep-bank"
-              class="block text-xs font-medium mb-1"
-            >Bank / Metode Tujuan</label>
-            <select
-              id="dep-bank"
-              v-model="depositForm.bank"
-              class="w-full rounded-md border border-default bg-default px-3 py-1.5 text-sm"
-            >
-              <option value="BCA">
-                BCA (Perusahaan)
-              </option>
-              <option value="MANDIRI">
-                MANDIRI (Perusahaan)
-              </option>
-              <option value="BRI">
-                BRI (Perusahaan)
-              </option>
-              <option value="BNI">
-                BNI (Perusahaan)
-              </option>
-              <option value="Flip">
-                Flip (Perorangan)
-              </option>
-              <option value="ShopeePay">
-                ShopeePay (Perorangan)
-              </option>
-            </select>
-          </div>
-          <div>
-            <label
-              for="dep-owner"
-              class="block text-xs font-medium mb-1"
-            >Nama Pemilik Rekening Pengirim</label>
-            <input
-              id="dep-owner"
-              v-model="depositForm.ownerName"
-              required
-              placeholder="Contoh: John Doe"
-              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
-            >
-          </div>
-
-          <UAlert
-            v-if="depositTicket"
-            :color="depositTicket.success ? 'success' : 'error'"
-            variant="subtle"
-            :title="depositTicket.success ? `${depositTicket.bank} (${depositTicket.paymentMethod}): ${depositTicket.accountNo}` : depositTicket.message"
-            :description="depositTicket.success ? `Transfer tepat: ${formatRupiah(depositTicket.amount)} • Berita: ${depositTicket.notes}` : undefined"
-          />
-
-          <div class="flex justify-end gap-2 pt-3">
-            <UButton
               type="button"
-              variant="outline"
-              color="neutral"
-              @click="depositDialog?.close()"
+              color="error"
+              @click="executeDelete"
             >
-              Tutup
-            </UButton>
-            <UButton
-              type="submit"
-              color="primary"
-              :loading="depositLoading"
-            >
-              Buat Tiket
+              Hapus
             </UButton>
           </div>
-        </form>
-      </dialog>
+        </dialog>
+
+        <!-- Native Digiflazz Deposit Dialog -->
+        <dialog
+          ref="depositDialog"
+          aria-labelledby="deposit-dialog-title"
+          class="m-auto rounded-xl border border-default bg-default p-6 w-full max-w-md shadow-xl"
+        >
+          <h1
+            id="deposit-dialog-title"
+            class="text-lg font-bold mb-1"
+          >
+            Request Tiket Deposit Digiflazz
+          </h1>
+          <p class="text-xs text-muted mb-4">
+            Buat tiket deposit ke Digiflazz (`POST /v1/deposit`). Transfer sesuai nominal unik &amp; berita acara.
+          </p>
+
+          <form
+            class="space-y-3"
+            @submit.prevent="requestDeposit"
+          >
+            <div>
+              <label
+                for="dep-amount"
+                class="block text-xs font-medium mb-1"
+              >Nominal Deposit (Rp)</label>
+              <input
+                id="dep-amount"
+                v-model.number="depositForm.amount"
+                type="number"
+                min="10000"
+                step="1000"
+                required
+                class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+              >
+            </div>
+            <div>
+              <label
+                for="dep-bank"
+                class="block text-xs font-medium mb-1"
+              >Bank / Metode Tujuan</label>
+              <select
+                id="dep-bank"
+                v-model="depositForm.bank"
+                class="w-full rounded-md border border-default bg-default px-3 py-1.5 text-sm"
+              >
+                <option value="BCA">
+                  BCA (Perusahaan)
+                </option>
+                <option value="MANDIRI">
+                  MANDIRI (Perusahaan)
+                </option>
+                <option value="BRI">
+                  BRI (Perusahaan)
+                </option>
+                <option value="BNI">
+                  BNI (Perusahaan)
+                </option>
+                <option value="Flip">
+                  Flip (Perorangan)
+                </option>
+                <option value="ShopeePay">
+                  ShopeePay (Perorangan)
+                </option>
+              </select>
+            </div>
+            <div>
+              <label
+                for="dep-owner"
+                class="block text-xs font-medium mb-1"
+              >Nama Pemilik Rekening Pengirim</label>
+              <input
+                id="dep-owner"
+                v-model="depositForm.ownerName"
+                required
+                placeholder="Contoh: John Doe"
+                class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+              >
+            </div>
+
+            <UAlert
+              v-if="depositTicket"
+              :color="depositTicket.success ? 'success' : 'error'"
+              variant="subtle"
+              :title="depositTicket.success ? `${depositTicket.bank} (${depositTicket.paymentMethod}): ${depositTicket.accountNo}` : depositTicket.message"
+              :description="depositTicket.success ? `Transfer tepat: ${formatRupiah(depositTicket.amount)} • Berita: ${depositTicket.notes}` : undefined"
+            />
+
+            <div class="flex justify-end gap-2 pt-3">
+              <UButton
+                type="button"
+                variant="outline"
+                color="neutral"
+                @click="depositDialog?.close()"
+              >
+                Tutup
+              </UButton>
+              <UButton
+                type="submit"
+                color="primary"
+                :loading="depositLoading"
+              >
+                Buat Tiket
+              </UButton>
+            </div>
+          </form>
+        </dialog>
       </template>
     </ClientOnly>
   </UContainer>
