@@ -33,11 +33,13 @@ public class SyncDigiflazzProductsCommandHandler(
 
         int inserted = 0;
         int updated = 0;
+        var fetchedSkus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var item in items)
         {
             var sku = item.BuyerSkuCode.Trim().ToUpperInvariant();
             if (string.IsNullOrEmpty(sku)) continue;
+            fetchedSkus.Add(sku);
 
             var (defaultHint, defaultPattern) = InferInputGuide(item.Brand, item.Category);
 
@@ -82,6 +84,37 @@ public class SyncDigiflazzProductsCommandHandler(
                 };
                 db.Products.Add(product);
                 inserted++;
+            }
+        }
+
+        // Bersihkan / nonaktifkan produk lama (misal sisa dummy) yang tidak ada di katalog Digiflazz
+        if (fetchedSkus.Count > 0)
+        {
+            var staleProducts = existingBySku.Values
+                .Where(p => !fetchedSkus.Contains(p.BuyerSkuCode))
+                .ToList();
+
+            if (staleProducts.Count > 0)
+            {
+                var staleIds = staleProducts.Select(p => p.Id).ToList();
+                var usedProductIds = await db.Orders
+                    .Where(o => staleIds.Contains(o.ProductId))
+                    .Select(o => o.ProductId)
+                    .Distinct()
+                    .ToHashSetAsync(cancellationToken);
+
+                foreach (var stale in staleProducts)
+                {
+                    if (usedProductIds.Contains(stale.Id))
+                    {
+                        stale.IsActive = false;
+                        stale.UpdatedAt = DateTime.UtcNow;
+                    }
+                    else
+                    {
+                        db.Products.Remove(stale);
+                    }
+                }
             }
         }
 
