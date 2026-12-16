@@ -118,8 +118,8 @@ services:
       Midtrans__IsProduction: ${Midtrans__IsProduction:-false}
       Midtrans__UseSandboxSimulator: ${Midtrans__UseSandboxSimulator:-true}
       # WAJIB diganti ke URL publik produksi (dipakai untuk URL webhook & CORS)
-      App__PublicBaseUrl: ${App__PublicBaseUrl:-http://localhost:5001}
-      App__FrontendUrl: ${App__FrontendUrl:-http://localhost:3000}
+      App__PublicBaseUrl: ${App__PublicBaseUrl:-https://api-latsubnet.phoenixtech.web.id}
+      App__FrontendUrl: ${App__FrontendUrl:-https://app.latsbunet.com}
       # Batasi heap .NET + agresif kembalikan memori ke OS (VPS RAM kecil)
       DOTNET_GCHeapHardLimit: "0xA000000"   # 160 MB (dari 192 MB)
       DOTNET_GCServer: "0"
@@ -143,7 +143,7 @@ services:
       - "3000"
     environment:
       # Nilai runtime (Nuxt runtimeConfig.public.apiBase) — boleh diubah tanpa rebuild
-      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-https://api.domain-anda.com/api}
+      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-https://api-latsubnet.phoenixtech.web.id/api}
       # Heap V8 dikecilkan (80 MB) + batasi thread pool libuv agar hemat RSS
       NODE_OPTIONS: "--max-old-space-size=80"
       UV_THREADPOOL_SIZE: "2"
