@@ -119,7 +119,19 @@ jobs:
             exit 0
           fi
           echo "Memanggil Coolify deploy webhook..."
-          curl -fsS -X GET "$COOLIFY_WEBHOOK_URL" \
+          status=$(curl -sS -o /tmp/coolify_resp.txt -w "%{http_code}" -X POST "$COOLIFY_WEBHOOK_URL" \
             -H "Authorization: Bearer $COOLIFY_API_TOKEN" \
-            -H "Accept: application/json"
-          echo "Deploy Coolify berhasil dipicu."
+            -H "Accept: application/json")
+          if [ "$status" = "405" ]; then
+            echo "POST mengembalikan 405, mencoba ulang dengan GET..."
+            status=$(curl -sS -o /tmp/coolify_resp.txt -w "%{http_code}" -X GET "$COOLIFY_WEBHOOK_URL" \
+              -H "Authorization: Bearer $COOLIFY_API_TOKEN" \
+              -H "Accept: application/json")
+          fi
+          cat /tmp/coolify_resp.txt
+          echo ""
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "Deploy Coolify gagal dengan HTTP status: $status"
+            exit 1
+          fi
+          echo "Deploy Coolify berhasil dipicu (HTTP $status)."
