@@ -37,7 +37,7 @@ builder.Services.AddOpenApi();
 var rawFrontendUrls = builder.Configuration["App:FrontendUrl"] ?? "http://localhost:3000";
 var allowedOrigins = rawFrontendUrls
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-    .Concat(["https://app.latsbunet.com", "http://localhost:3000", "http://127.0.0.1:3000"])
+    .Concat(["https://app.latsubnet.com", "https://latsubnet.com", "http://localhost:3000", "http://127.0.0.1:3000"])
     .Select(u => u.TrimEnd('/'))
     .Distinct(StringComparer.OrdinalIgnoreCase)
     .ToArray();

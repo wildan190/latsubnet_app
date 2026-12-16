@@ -119,7 +119,7 @@ services:
       Midtrans__UseSandboxSimulator: ${Midtrans__UseSandboxSimulator:-true}
       # WAJIB diganti ke URL publik produksi (dipakai untuk URL webhook & CORS)
       App__PublicBaseUrl: ${App__PublicBaseUrl:-https://api-latsubnet.phoenixtech.web.id}
-      App__FrontendUrl: ${App__FrontendUrl:-https://app.latsbunet.com}
+      App__FrontendUrl: ${App__FrontendUrl:-https://app.latsubnet.com}
       # Batasi heap .NET + agresif kembalikan memori ke OS (VPS RAM kecil)
       DOTNET_GCHeapHardLimit: "0xA000000"   # 160 MB (dari 192 MB)
       DOTNET_GCServer: "0"
