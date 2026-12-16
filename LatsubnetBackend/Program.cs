@@ -10,6 +10,7 @@ using Mapster;
 using MapsterMapper;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
@@ -32,13 +33,20 @@ builder.WebHost.ConfigureKestrel(options =>
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
-// CORS for Nuxt Frontend
-var frontendUrl = builder.Configuration["App:FrontendUrl"] ?? "http://localhost:3000";
+// CORS for Nuxt Frontend (mendukung multiple origin dipisah koma di App:FrontendUrl)
+var rawFrontendUrls = builder.Configuration["App:FrontendUrl"] ?? "http://localhost:3000";
+var allowedOrigins = rawFrontendUrls
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Concat(["https://app.latsbunet.com", "http://localhost:3000", "http://127.0.0.1:3000"])
+    .Select(u => u.TrimEnd('/'))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("NuxtFrontend", policy =>
     {
-        policy.WithOrigins(frontendUrl, "http://localhost:3000", "http://127.0.0.1:3000")
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod();
     });
@@ -107,6 +115,12 @@ builder.Services.AddHttpClient<IMidtransService, MidtransService>()
     });
 
 var app = builder.Build();
+
+// Hormati X-Forwarded-Proto & X-Forwarded-For saat berada di balik reverse proxy (Nginx/Cloudflare/Traefik)
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 

@@ -80,6 +80,7 @@ public class WebhooksController(IMediator mediator, IConfiguration configuration
     }
 
     [HttpPost("digiflazz")]
+    [HttpPost("/payload")]
     public async Task<IActionResult> DigiflazzWebhook(CancellationToken ct)
     {
         using var reader = new StreamReader(Request.Body);
