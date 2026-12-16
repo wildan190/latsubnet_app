@@ -37,10 +37,20 @@ public class DigiflazzService(
             var raw = await response.Content.ReadAsStringAsync(cancellationToken);
 
             using var doc = JsonDocument.Parse(raw);
-            if (doc.RootElement.TryGetProperty("data", out var data) && data.TryGetProperty("deposit", out var depositEl))
+            if (doc.RootElement.TryGetProperty("data", out var data))
             {
-                var balance = ReadDecimal(depositEl);
-                return new DigiflazzBalanceResult(true, balance, "Saldo berhasil diambil dari Digiflazz.", raw);
+                var rc = ReadStringOrNull(data, "rc");
+                var msg = ReadStringOrNull(data, "message");
+                if (!string.IsNullOrEmpty(rc) && rc != "00")
+                {
+                    return new DigiflazzBalanceResult(false, 0, $"Digiflazz ({rc}): {msg ?? raw}", raw);
+                }
+
+                if (data.TryGetProperty("deposit", out var depositEl))
+                {
+                    var balance = ReadDecimal(depositEl);
+                    return new DigiflazzBalanceResult(true, balance, "Saldo berhasil diambil dari Digiflazz.", raw);
+                }
             }
 
             return new DigiflazzBalanceResult(false, 0, $"Gagal cek saldo Digiflazz: {raw}", raw);
@@ -83,14 +93,22 @@ public class DigiflazzService(
         var sign = ComputeMd5($"{Username}{ApiKey}pricelist");
         var payload = new { cmd = normalizedCmd, username = Username, sign };
         var response = await httpClient.PostAsJsonAsync($"{BaseUrl}/price-list", payload, cancellationToken);
-        response.EnsureSuccessStatusCode();
-
         var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+
         using var doc = JsonDocument.Parse(raw);
         var items = new List<DigiflazzPriceItem>();
 
-        if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
+        if (doc.RootElement.TryGetProperty("data", out var data))
         {
+            if (data.ValueKind == JsonValueKind.Object)
+            {
+                var rc = ReadString(data, "rc", ((int)response.StatusCode).ToString());
+                var msg = ReadString(data, "message", raw);
+                throw new InvalidOperationException($"Digiflazz price-list gagal (rc: {rc}): {msg}");
+            }
+
+            if (data.ValueKind == JsonValueKind.Array)
+            {
             foreach (var el in data.EnumerateArray())
             {
                 var sku = ReadString(el, "buyer_sku_code");
@@ -152,6 +170,7 @@ public class DigiflazzService(
                         startCut,
                         endCut));
                 }
+            }
             }
         }
 
