@@ -11,9 +11,9 @@ public class DigiflazzService(
     IConfiguration configuration,
     ILogger<DigiflazzService> logger) : IDigiflazzService
 {
-    private string Username => configuration["Digiflazz:Username"] ?? "demo-username";
-    private string ApiKey => configuration["Digiflazz:ApiKey"] ?? "demo-api-key";
-    private string WebhookSecret => configuration["Digiflazz:WebhookSecret"] ?? "demo-webhook-secret";
+    private string Username => (configuration["Digiflazz:Username"] ?? "demo-username").Trim();
+    private string ApiKey => (configuration["Digiflazz:ApiKey"] ?? "demo-api-key").Trim();
+    private string WebhookSecret => (configuration["Digiflazz:WebhookSecret"] ?? "demo-webhook-secret").Trim();
     private string BaseUrl => (configuration["Digiflazz:BaseUrl"] ?? "https://api.digiflazz.com/v1").TrimEnd('/');
     private bool UseSandboxSimulator => bool.TryParse(configuration["Digiflazz:UseSandboxSimulator"], out var sim) && sim;
     private bool UseTestingMode => bool.TryParse(configuration["Digiflazz:UseTestingMode"], out var tst) && tst;
