@@ -102,7 +102,7 @@ public class ProcessMidtransNotificationCommandHandler(
                 order.UpdatedAt = DateTime.UtcNow;
 
                 await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
-                    db, cache, order,
+                    db, midtransService, cache, order,
                     order.DigiflazzMessage, restoreStock: false, cancellationToken);
 
                 await db.SaveChangesAsync(cancellationToken);
@@ -156,7 +156,7 @@ public class ProcessMidtransNotificationCommandHandler(
             if (order.DigiflazzStatus == "Failed")
             {
                 await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
-                    db, cache, order,
+                    db, midtransService, cache, order,
                     $"Top-up Digiflazz gagal: {digiResult.Message}", restoreStock: false, cancellationToken);
             }
         }

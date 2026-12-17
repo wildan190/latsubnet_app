@@ -112,7 +112,6 @@ function handleLogout() {
           </template>
           <template v-if="isAuthenticated">
             <UButton
-              v-if="!isAdmin"
               color="primary"
               variant="subtle"
               size="sm"
@@ -216,7 +215,7 @@ function handleLogout() {
         </NuxtLink>
 
         <button
-          v-if="isAuthenticated && !isAdmin"
+          v-if="isAuthenticated"
           type="button"
           class="flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium text-muted hover:text-primary transition-colors cursor-pointer"
           @click="openTopUpModal"

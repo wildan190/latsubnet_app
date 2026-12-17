@@ -4,6 +4,7 @@ import { formatRupiah } from '~/composables/useApi'
 
 const route = useRoute()
 const { apiFetch } = useApi()
+const { payWithPopup } = useMidtransSnap()
 
 const order = ref<OrderDto | null>(null)
 const webhookConfig = ref<WebhookConfigDto | null>(null)
@@ -221,8 +222,10 @@ async function checkDigiflazzStatus() {
           color="info"
           variant="subtle"
           icon="i-lucide-shield-check"
-          title="Dana Anda Aman — Otomatis Dikembalikan ke Saldo Akun"
-          :description="`Karena transaksi gagal diproses oleh provider, dana sebesar ${formatRupiah(order.amount)} telah dikembalikan ke Saldo Akun Anda dan dapat langsung digunakan kembali.`"
+          :title="order.userId ? 'Dana Anda Aman — Otomatis Dikembalikan ke Saldo Akun' : 'Dana Anda Aman — Otomatis Di-refund via Midtrans'"
+          :description="order.userId
+            ? `Karena transaksi gagal diproses oleh provider, dana sebesar ${formatRupiah(order.amount)} telah dikembalikan ke Saldo Akun Anda dan dapat langsung digunakan kembali.`
+            : `Karena transaksi gagal diproses oleh provider, pengembalian dana sebesar ${formatRupiah(order.amount)} telah diproses ke metode pembayaran asal.`"
         />
 
         <UAlert
@@ -239,13 +242,12 @@ async function checkDigiflazzStatus() {
         <template #footer>
           <div class="flex flex-wrap items-center gap-3">
             <UButton
-              v-if="order.paymentStatus === 'Pending' && order.midtransRedirectUrl && !webhookConfig?.midtransUseSandboxSimulator"
-              :to="order.midtransRedirectUrl"
-              target="_blank"
+              v-if="order.paymentStatus === 'Pending' && order.midtransSnapToken && !webhookConfig?.midtransUseSandboxSimulator"
               color="primary"
-              icon="i-lucide-external-link"
+              icon="i-lucide-credit-card"
+              @click="payWithPopup(order.midtransSnapToken, webhookConfig, order.midtransRedirectUrl, loadOrder)"
             >
-              Lanjutkan Pembayaran Midtrans
+              Bayar Sekarang (Popup Midtrans)
             </UButton>
 
             <UButton

@@ -10,10 +10,12 @@ internal static class OrderCompensationHelper
 {
     /// <summary>
     /// Melindungi dana customer jika transaksi Digiflazz gagal setelah pembayaran lunas:
-    /// mengembalikan dana ke Saldo Akun user + mengembalikan stok lokal di dalam DB Transaction atomik.
+    /// - Member (UserId ada): refund ke Saldo Akun di dalam DB Transaction atomik.
+    /// - Guest (UserId null / bayar via Midtrans): panggil API Refund Midtrans (atau tandai RefundPending untuk refund manual admin).
     /// </summary>
     public static async Task CompensateFailedFulfillmentAsync(
         AppDbContext db,
+        IMidtransService midtransService,
         IRedisCacheService cache,
         Order order,
         string reason,
@@ -22,11 +24,11 @@ internal static class OrderCompensationHelper
     {
         await using var dbTx = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        // Atomic claim di DB: hanya satu proses yang boleh melakukan restore stok + refund ke saldo
+        // Atomic claim di DB: hanya satu proses yang boleh melakukan restore stok + refund
         var claimedForRefund = await db.Orders
             .Where(o => o.Id == order.Id && o.PaymentStatus == "Paid")
             .ExecuteUpdateAsync(s => s
-                .SetProperty(o => o.PaymentStatus, "Refunded")
+                .SetProperty(o => o.PaymentStatus, "Refunding")
                 .SetProperty(o => o.UpdatedAt, DateTime.UtcNow), cancellationToken);
 
         if (claimedForRefund == 0)
@@ -59,6 +61,12 @@ internal static class OrderCompensationHelper
                 .Select(u => u.Balance)
                 .FirstAsync(cancellationToken);
 
+            await db.Orders
+                .Where(o => o.Id == order.Id)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(o => o.PaymentStatus, "Refunded")
+                    .SetProperty(o => o.UpdatedAt, DateTime.UtcNow), cancellationToken);
+
             db.WalletTransactions.Add(new WalletTransaction
             {
                 UserId = order.UserId.Value,
@@ -70,21 +78,51 @@ internal static class OrderCompensationHelper
                 PaymentMethod = "WALLET",
                 Description = $"Refund otomatis order {order.OrderCode}: {reason}"
             });
-        }
 
-        db.TransactionLogs.Add(new TransactionLog
-        {
-            OrderId = order.Id,
-            EventType = "WalletRefund",
-            Source = "Wallet",
-            Status = "Refunded",
-            Message = $"Dana Rp {order.Amount:N0} otomatis dikembalikan ke Saldo Akun: {reason}"
-        });
+            db.TransactionLogs.Add(new TransactionLog
+            {
+                OrderId = order.Id,
+                EventType = "WalletRefund",
+                Source = "Wallet",
+                Status = "Refunded",
+                Message = $"Dana Rp {order.Amount:N0} otomatis dikembalikan ke Saldo Akun: {reason}"
+            });
+
+            await db.SaveChangesAsync(cancellationToken);
+            await dbTx.CommitAsync(cancellationToken);
+
+            order.PaymentStatus = "Refunded";
+            order.UpdatedAt = DateTime.UtcNow;
+            return;
+        }
 
         await db.SaveChangesAsync(cancellationToken);
         await dbTx.CommitAsync(cancellationToken);
 
-        order.PaymentStatus = "Refunded";
+        // Guest order (Midtrans): lakukan refund via API Midtrans di luar DB lock
+        var refund = await midtransService.RefundTransactionAsync(order.OrderCode, order.Amount, reason, cancellationToken);
+        var finalStatus = refund.Success ? "Refunded" : "RefundPending";
+
+        await db.Orders
+            .Where(o => o.Id == order.Id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(o => o.PaymentStatus, finalStatus)
+                .SetProperty(o => o.UpdatedAt, DateTime.UtcNow), cancellationToken);
+
+        db.TransactionLogs.Add(new TransactionLog
+        {
+            OrderId = order.Id,
+            EventType = "MidtransRefund",
+            Source = "Midtrans",
+            Status = finalStatus,
+            Message = refund.Success
+                ? $"Dana Guest Rp {order.Amount:N0} otomatis di-refund via Midtrans ({refund.RefundKey}): {refund.Message}"
+                : $"Auto-refund Midtrans tidak didukung kanal {order.PaymentMethod}, menunggu refund manual admin: {refund.Message}",
+            PayloadJson = refund.RawJson
+        });
+        await db.SaveChangesAsync(cancellationToken);
+
+        order.PaymentStatus = finalStatus;
         order.UpdatedAt = DateTime.UtcNow;
     }
 }

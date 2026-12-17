@@ -3,8 +3,9 @@ import type { OrderDto, ProductDto, WebhookConfigDto } from '~/composables/useAp
 import { formatRupiah } from '~/composables/useApi'
 
 const { apiFetch } = useApi()
-const { user, isAuthenticated, isAdmin, refreshProfile } = useAuth()
+const { user, isAuthenticated, refreshProfile } = useAuth()
 const { openModal: openTopUpModal } = useTopUpModal()
+const { payWithPopup } = useMidtransSnap()
 
 const products = ref<ProductDto[]>([])
 const webhookConfig = ref<WebhookConfigDto | null>(null)
@@ -18,8 +19,18 @@ const selectedProduct = ref<ProductDto | null>(null)
 const customerNo = ref('')
 const customerEmail = ref('')
 const customerPhone = ref('')
+const paymentMethod = ref<'WALLET' | 'QRIS' | 'BCA_VA' | 'BNI_VA' | 'BRI_VA' | 'GOPAY' | 'SHOPEEPAY'>('QRIS')
 const submitting = ref(false)
 const submitError = ref('')
+
+const midtransMethods = [
+  { code: 'QRIS' as const, label: 'QRIS', icon: 'i-lucide-qr-code' },
+  { code: 'BCA_VA' as const, label: 'BCA VA', icon: 'i-lucide-landmark' },
+  { code: 'BNI_VA' as const, label: 'BNI VA', icon: 'i-lucide-landmark' },
+  { code: 'BRI_VA' as const, label: 'BRI VA', icon: 'i-lucide-landmark' },
+  { code: 'GOPAY' as const, label: 'GoPay', icon: 'i-lucide-wallet' },
+  { code: 'SHOPEEPAY' as const, label: 'ShopeePay', icon: 'i-lucide-wallet' }
+]
 
 // Inquiry PLN & Pascabayar
 const checkingInquiry = ref(false)
@@ -42,6 +53,23 @@ const orderAmount = computed(() => {
   return selectedProduct.value.sellingPrice
 })
 const hasEnoughBalance = computed(() => isAuthenticated.value && userBalance.value >= orderAmount.value)
+const effectivePaymentMethod = computed(() => {
+  if (!isAuthenticated.value && paymentMethod.value === 'WALLET') return 'QRIS'
+  return paymentMethod.value
+})
+const canSubmitOrder = computed(() => {
+  if (!selectedProduct.value) return false
+  if (effectivePaymentMethod.value === 'WALLET') return hasEnoughBalance.value
+  return true
+})
+
+watch(isAuthenticated, (loggedIn) => {
+  if (loggedIn) {
+    paymentMethod.value = 'WALLET'
+  } else if (paymentMethod.value === 'WALLET') {
+    paymentMethod.value = 'QRIS'
+  }
+}, { immediate: true })
 
 watch([selectedProduct, customerNo], () => {
   plnInfo.value = null
@@ -180,10 +208,22 @@ async function submitOrder() {
         customerNo: customerNo.value.trim(),
         customerEmail: customerEmail.value.trim(),
         customerPhone: customerPhone.value.trim() || null,
-        paymentMethod: 'WALLET'
+        paymentMethod: effectivePaymentMethod.value
       }
     })
     await refreshProfile()
+
+    if (
+      effectivePaymentMethod.value !== 'WALLET'
+      && !webhookConfig.value?.midtransUseSandboxSimulator
+      && order.midtransSnapToken
+    ) {
+      await payWithPopup(order.midtransSnapToken, webhookConfig.value, order.midtransRedirectUrl, () => {
+        navigateTo(`/orders/${order.orderCode}`)
+      })
+      return
+    }
+
     await navigateTo(`/orders/${order.orderCode}`)
   } catch (err: unknown) {
     const fetchErr = err as { data?: { detail?: string, title?: string } }
@@ -565,19 +605,27 @@ async function submitOrder() {
               >
             </div>
 
-            <!-- Saldo Akun Payment Box -->
+            <!-- Payment Method Box (Guest: Midtrans, Member: Saldo / Midtrans) -->
             <ClientOnly>
-              <div class="rounded-lg border border-default bg-elevated/60 p-3.5 space-y-2 text-xs">
+              <div class="rounded-lg border border-default bg-elevated/60 p-3.5 space-y-3 text-xs">
                 <div class="flex items-center justify-between">
-                  <span class="font-medium flex items-center gap-1.5">
+                  <span class="font-semibold flex items-center gap-1.5">
                     <UIcon
-                      name="i-lucide-wallet"
+                      name="i-lucide-credit-card"
                       class="size-4 text-primary"
                     />
-                    <span>Pembayaran via Saldo Akun</span>
+                    <span>Metode Pembayaran</span>
                   </span>
+                  <UBadge
+                    v-if="!isAuthenticated"
+                    color="info"
+                    variant="subtle"
+                    size="xs"
+                  >
+                    Guest Checkout
+                  </UBadge>
                   <UButton
-                    v-if="isAuthenticated && !isAdmin"
+                    v-else
                     type="button"
                     size="xs"
                     variant="link"
@@ -588,32 +636,35 @@ async function submitOrder() {
                   </UButton>
                 </div>
 
-                <template v-if="!isAuthenticated">
-                  <p class="text-muted">
-                    Silakan masuk terlebih dahulu untuk membayar menggunakan Saldo Akun.
-                  </p>
-                  <UButton
-                    to="/auth"
-                    size="xs"
-                    color="primary"
-                    block
+                <!-- Member Wallet Option -->
+                <div
+                  v-if="isAuthenticated"
+                  class="space-y-2"
+                >
+                  <button
+                    type="button"
+                    class="w-full flex items-center justify-between rounded-lg border px-3 py-2.5 text-left cursor-pointer transition-colors"
+                    :class="effectivePaymentMethod === 'WALLET'
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-default bg-default hover:border-primary/40'"
+                    @click="paymentMethod = 'WALLET'"
                   >
-                    Masuk / Daftar
-                  </UButton>
-                </template>
+                    <span class="flex items-center gap-2 font-semibold">
+                      <UIcon
+                        name="i-lucide-wallet"
+                        class="size-4"
+                      />
+                      <span>Saldo Akun</span>
+                    </span>
+                    <span class="font-bold">{{ formatRupiah(userBalance) }}</span>
+                  </button>
 
-                <template v-else>
-                  <div class="flex items-center justify-between">
-                    <span class="text-muted">Saldo Anda</span>
-                    <span class="font-bold text-sm">{{ formatRupiah(userBalance) }}</span>
-                  </div>
                   <div
-                    v-if="selectedProduct && !hasEnoughBalance"
+                    v-if="effectivePaymentMethod === 'WALLET' && selectedProduct && !hasEnoughBalance"
                     class="rounded-md bg-error/10 text-error p-2 flex items-center justify-between gap-2"
                   >
                     <span>Saldo kurang {{ formatRupiah(orderAmount - userBalance) }}</span>
                     <UButton
-                      v-if="!isAdmin"
                       type="button"
                       size="xs"
                       color="error"
@@ -623,7 +674,32 @@ async function submitOrder() {
                       Top-Up
                     </UButton>
                   </div>
-                </template>
+                </div>
+
+                <!-- Direct Midtrans Options (Available for both Guest & Member) -->
+                <div class="space-y-1.5">
+                  <span class="block text-[11px] text-muted">
+                    {{ isAuthenticated ? 'Atau bayar langsung via Midtrans:' : 'Pilih pembayaran instan via Midtrans (tanpa login):' }}
+                  </span>
+                  <div class="grid grid-cols-3 gap-2">
+                    <button
+                      v-for="pm in midtransMethods"
+                      :key="pm.code"
+                      type="button"
+                      class="flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium text-left cursor-pointer transition-colors"
+                      :class="effectivePaymentMethod === pm.code
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-default bg-default hover:border-primary/40'"
+                      @click="paymentMethod = pm.code"
+                    >
+                      <UIcon
+                        :name="pm.icon"
+                        class="size-3.5 shrink-0"
+                      />
+                      <span class="truncate">{{ pm.label }}</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </ClientOnly>
 
@@ -641,10 +717,10 @@ async function submitOrder() {
               block
               size="lg"
               :loading="submitting"
-              :disabled="!selectedProduct || !hasEnoughBalance"
+              :disabled="!canSubmitOrder"
               icon="i-lucide-shopping-cart"
             >
-              Bayar Pakai Saldo {{ selectedProduct ? `(${formatRupiah(orderAmount)})` : '' }}
+              {{ effectivePaymentMethod === 'WALLET' ? 'Bayar Pakai Saldo' : 'Bayar Sekarang' }} {{ selectedProduct ? `(${formatRupiah(orderAmount)})` : '' }}
             </UButton>
           </form>
         </UCard>

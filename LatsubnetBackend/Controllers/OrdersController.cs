@@ -18,17 +18,18 @@ public class OrdersController(IMediator mediator) : ControllerBase
         string? CustomerPhone,
         string PaymentMethod = "WALLET");
 
-    [Authorize]
+    [AllowAnonymous]
     [HttpPost]
-    [EndpointSummary("Beli Produk PPOB Pakai Saldo Akun")]
-    [EndpointDescription("Memotong Saldo Akun & stok secara atomik (DB Transaction), mencatat mutasi Debit, lalu meneruskan order ke Digiflazz. Jika Digiflazz gagal, dana otomatis di-refund ke Saldo Akun.")]
+    [EndpointSummary("Beli Produk PPOB (Guest via Midtrans atau Member via Saldo/Midtrans)")]
+    [EndpointDescription("Guest dapat langsung bertransaksi menggunakan Midtrans Snap (QRIS/VA/E-Wallet). Member yang login dapat memilih bayar via Saldo Akun (DB Transaction) atau Midtrans Snap.")]
     [ProducesResponseType<OrderDto>(StatusCodes.Status201Created)]
     public async Task<ActionResult<OrderDto>> Create([FromBody] CreateOrderRequest request, CancellationToken ct)
     {
+        Guid? userId = null;
         var sub = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!Guid.TryParse(sub, out var userId))
+        if (Guid.TryParse(sub, out var parsed))
         {
-            return Unauthorized();
+            userId = parsed;
         }
 
         var order = await mediator.Send(new CreateOrderCommand(
@@ -69,21 +70,24 @@ public class OrdersController(IMediator mediator) : ControllerBase
         return Ok(order);
     }
 
-    [Authorize]
+    [AllowAnonymous]
     [HttpPost("{orderCode}/check-status")]
     [EndpointSummary("Cek Status Transaksi ke Digiflazz")]
-    [EndpointDescription("Mengecek ulang status transaksi Prepaid maupun Pascabayar (status-pasca) ke Digiflazz. Jika status berubah Gagal, saldo otomatis di-refund ke Saldo Akun.")]
+    [EndpointDescription("Mengecek ulang status transaksi Prepaid maupun Pascabayar (status-pasca) ke Digiflazz. Jika status berubah Gagal, dana otomatis di-refund.")]
     [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<OrderDto>> CheckStatus(string orderCode, CancellationToken ct)
     {
         var existing = await mediator.Send(new GetOrderByCodeQuery(orderCode), ct);
         if (existing is null) return NotFound();
 
-        var isAdmin = User.IsInRole("Admin");
-        var isOwner = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) && existing.UserId == uid;
-        if (!isAdmin && !isOwner)
+        if (existing.UserId.HasValue)
         {
-            return Forbid();
+            var isAdmin = User.IsInRole("Admin");
+            var isOwner = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) && existing.UserId == uid;
+            if (!isAdmin && !isOwner)
+            {
+                return Forbid();
+            }
         }
 
         var order = await mediator.Send(new CheckOrderStatusCommand(orderCode), ct);

@@ -151,6 +151,14 @@ function openCreateProduct() {
             >
               Tambah Produk
             </UButton>
+            <UButton
+              to="/"
+              color="neutral"
+              variant="subtle"
+              icon="i-lucide-shopping-bag"
+            >
+              Mode Buyer
+            </UButton>
           </div>
         </div>
 
