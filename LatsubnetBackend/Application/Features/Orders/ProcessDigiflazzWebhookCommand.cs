@@ -19,6 +19,8 @@ public record ProcessDigiflazzWebhookCommand(
 public class ProcessDigiflazzWebhookCommandHandler(
     AppDbContext db,
     IDigiflazzService digiflazzService,
+    IMidtransService midtransService,
+    IRedisCacheService cache,
     IMapper mapper) : IRequestHandler<ProcessDigiflazzWebhookCommand, OrderDto>
 {
     public async Task<OrderDto> Handle(ProcessDigiflazzWebhookCommand request, CancellationToken cancellationToken)
@@ -40,6 +42,7 @@ public class ProcessDigiflazzWebhookCommandHandler(
             _ => "Processing"
         };
 
+        var wasAlreadyFailed = order.DigiflazzStatus == "Failed";
         order.DigiflazzStatus = mappedStatus;
         if (!string.IsNullOrWhiteSpace(request.Sn))
         {
@@ -61,6 +64,13 @@ public class ProcessDigiflazzWebhookCommandHandler(
             Message = $"Webhook Digiflazz: {request.Status} - {request.Message}",
             PayloadJson = request.RawPayload
         });
+
+        if (mappedStatus == "Failed" && !wasAlreadyFailed)
+        {
+            await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
+                db, midtransService, cache, order,
+                $"Webhook Digiflazz gagal: {request.Message}", restoreStock: true, cancellationToken);
+        }
 
         await db.SaveChangesAsync(cancellationToken);
         return mapper.Map<OrderDto>(order);

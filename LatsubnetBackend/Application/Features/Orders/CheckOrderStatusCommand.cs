@@ -13,6 +13,8 @@ public record CheckOrderStatusCommand(string OrderCode) : IRequest<OrderDto>;
 public class CheckOrderStatusCommandHandler(
     AppDbContext db,
     IDigiflazzService digiflazzService,
+    IMidtransService midtransService,
+    IRedisCacheService cache,
     IMapper mapper) : IRequestHandler<CheckOrderStatusCommand, OrderDto>
 {
     public async Task<OrderDto> Handle(CheckOrderStatusCommand request, CancellationToken cancellationToken)
@@ -38,6 +40,7 @@ public class CheckOrderStatusCommandHandler(
             isPostpaid,
             cancellationToken);
 
+        var wasAlreadyFailed = order.DigiflazzStatus == "Failed";
         order.DigiflazzStatus = res.Status.ToLowerInvariant() switch
         {
             "sukses" or "success" => "Success",
@@ -64,6 +67,13 @@ public class CheckOrderStatusCommandHandler(
             Message = $"Cek status ke Digiflazz: {res.Status} - {res.Message}",
             PayloadJson = res.RawJson
         });
+
+        if (order.DigiflazzStatus == "Failed" && !wasAlreadyFailed)
+        {
+            await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
+                db, midtransService, cache, order,
+                $"Transaksi Digiflazz gagal: {res.Message}", restoreStock: true, cancellationToken);
+        }
 
         await db.SaveChangesAsync(cancellationToken);
         return mapper.Map<OrderDto>(order);

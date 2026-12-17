@@ -58,15 +58,25 @@ public class ProcessMidtransNotificationCommandHandler(
 
         if (isSettled)
         {
-            // Idempotency: if already paid and sent to Digiflazz, just return
-            if (order.PaymentStatus == "Paid" && !string.IsNullOrEmpty(order.DigiflazzRefId))
+            // Atomic claim di DB untuk mencegah race condition jika Midtrans mengirim webhook ganda bersamaan
+            var claimed = await db.Orders
+                .Where(o => o.Id == order.Id && o.PaymentStatus == "Pending")
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(o => o.PaymentStatus, "Paid")
+                    .SetProperty(o => o.PaidAt, DateTime.UtcNow)
+                    .SetProperty(o => o.DigiflazzRefId, order.OrderCode)
+                    .SetProperty(o => o.UpdatedAt, DateTime.UtcNow), cancellationToken);
+
+            if (claimed == 0)
             {
+                await db.Entry(order).ReloadAsync(cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
                 return mapper.Map<OrderDto>(order);
             }
 
             order.PaymentStatus = "Paid";
             order.PaidAt = DateTime.UtcNow;
+            order.DigiflazzRefId = order.OrderCode;
             order.UpdatedAt = DateTime.UtcNow;
 
             // Step 3: Check Digiflazz balance before ordering
@@ -90,6 +100,10 @@ public class ProcessMidtransNotificationCommandHandler(
                     ? "Saldo akun Digiflazz tidak mencukupi untuk memproses pesanan."
                     : $"Gagal cek saldo Digiflazz: {balanceResult.Message}";
                 order.UpdatedAt = DateTime.UtcNow;
+
+                await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
+                    db, midtransService, cache, order,
+                    order.DigiflazzMessage, restoreStock: false, cancellationToken);
 
                 await db.SaveChangesAsync(cancellationToken);
                 return mapper.Map<OrderDto>(order);
@@ -133,10 +147,23 @@ public class ProcessMidtransNotificationCommandHandler(
                 Message = digiResult.Message,
                 PayloadJson = digiResult.RawJson
             });
+
+            if (order.DigiflazzStatus == "Failed")
+            {
+                await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
+                    db, midtransService, cache, order,
+                    $"Top-up Digiflazz gagal: {digiResult.Message}", restoreStock: false, cancellationToken);
+            }
+        }
+        else if (txStatus is "refund" or "partial_refund")
+        {
+            order.PaymentStatus = "Refunded";
+            order.UpdatedAt = DateTime.UtcNow;
         }
         else if (txStatus is "expire" or "cancel" or "deny" or "failure")
         {
             order.PaymentStatus = txStatus == "expire" ? "Expired" : "Failed";
+            order.DigiflazzStatus = "Cancelled";
             order.UpdatedAt = DateTime.UtcNow;
         }
 

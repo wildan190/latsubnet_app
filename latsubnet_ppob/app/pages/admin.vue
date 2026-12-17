@@ -162,6 +162,14 @@ async function requestDeposit() {
   }
 }
 
+async function markOrderRefunded(orderCode: string, forceManualMark: boolean) {
+  await apiFetch(`/admin/orders/${orderCode}/refund`, {
+    method: 'POST',
+    body: { forceManualMark }
+  })
+  await loadAll()
+}
+
 async function copyUrl(label: string, url: string) {
   if (!import.meta.client) return
   await navigator.clipboard.writeText(url)
@@ -925,7 +933,7 @@ watch([adminProductSearch, adminProductCategory], () => {
                     class="py-2 px-3"
                   >
                     <UBadge
-                      :color="o.paymentStatus === 'Paid' ? 'success' : 'warning'"
+                      :color="o.paymentStatus === 'Paid' ? 'success' : o.paymentStatus === 'Refunded' ? 'info' : o.paymentStatus === 'Failed' || o.paymentStatus === 'Expired' ? 'error' : 'warning'"
                       variant="subtle"
                       size="xs"
                     >
@@ -946,7 +954,7 @@ watch([adminProductSearch, adminProductCategory], () => {
                   </td>
                   <td
                     data-label="Aksi"
-                    class="py-2 px-3"
+                    class="py-2 px-3 flex flex-wrap gap-1"
                   >
                     <UButton
                       :to="`/orders/${o.orderCode}`"
@@ -954,6 +962,15 @@ watch([adminProductSearch, adminProductCategory], () => {
                       variant="outline"
                     >
                       Detail
+                    </UButton>
+                    <UButton
+                      v-if="o.paymentStatus === 'RefundPending' || (o.paymentStatus === 'Paid' && o.digiflazzStatus === 'Failed')"
+                      size="xs"
+                      color="warning"
+                      variant="subtle"
+                      @click="markOrderRefunded(o.orderCode, o.paymentStatus === 'RefundPending')"
+                    >
+                      {{ o.paymentStatus === 'RefundPending' ? 'Tandai Refunded' : 'Refund' }}
                     </UButton>
                   </td>
                 </tr>

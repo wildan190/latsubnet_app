@@ -120,13 +120,13 @@ async function checkDigiflazzStatus() {
             </div>
             <div class="flex gap-2">
               <UBadge
-                :color="order.paymentStatus === 'Paid' ? 'success' : 'warning'"
+                :color="order.paymentStatus === 'Paid' ? 'success' : order.paymentStatus === 'Refunded' ? 'info' : order.paymentStatus === 'Failed' || order.paymentStatus === 'Expired' ? 'error' : 'warning'"
                 variant="subtle"
               >
                 Bayar: {{ order.paymentStatus }}
               </UBadge>
               <UBadge
-                :color="order.digiflazzStatus === 'Success' ? 'success' : order.digiflazzStatus === 'Failed' ? 'error' : 'primary'"
+                :color="order.digiflazzStatus === 'Success' ? 'success' : order.digiflazzStatus === 'Failed' || order.digiflazzStatus === 'Cancelled' ? 'error' : 'primary'"
                 variant="subtle"
               >
                 Digiflazz: {{ order.digiflazzStatus }}
@@ -189,6 +189,26 @@ async function checkDigiflazzStatus() {
             </dd>
           </div>
         </dl>
+
+        <UAlert
+          v-if="order.paymentStatus === 'Refunded'"
+          class="mt-4"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-shield-check"
+          title="Dana Anda Aman — Otomatis Dikembalikan"
+          :description="`Karena transaksi gagal diproses oleh provider, dana sebesar ${formatRupiah(order.amount)} telah di-refund.`"
+        />
+
+        <UAlert
+          v-else-if="order.paymentStatus === 'RefundPending'"
+          class="mt-4"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-clock"
+          title="Menunggu Pengembalian Dana (Refund)"
+          :description="`Transaksi gagal diproses. Pengembalian dana sebesar ${formatRupiah(order.amount)} sedang diproses oleh tim admin untuk kanal ${order.paymentMethod}.`"
+        />
 
         <!-- Payment & Sandbox Simulator Actions -->
         <template #footer>

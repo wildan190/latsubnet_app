@@ -108,6 +108,79 @@ public class MidtransService(
         }
     }
 
+    public async Task<MidtransRefundResult> RefundTransactionAsync(
+        string orderCode,
+        decimal amount,
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        var refundKey = $"REF-{orderCode}-{DateTime.UtcNow:yyyyMMddHHmmss}";
+
+        if (UseSandboxSimulator)
+        {
+            var simRaw = JsonSerializer.Serialize(new
+            {
+                status_code = "200",
+                status_message = "Success, refund request is approved",
+                order_id = orderCode,
+                refund_key = refundKey,
+                refund_amount = (long)Math.Round(amount),
+                reason
+            });
+
+            return new MidtransRefundResult(
+                true,
+                refundKey,
+                "Sandbox Simulator: Dana berhasil di-refund otomatis ke pelanggan.",
+                simRaw);
+        }
+
+        try
+        {
+            var apiBase = IsProduction
+                ? $"https://api.midtrans.com/v2/{orderCode}/refund"
+                : $"https://api.sandbox.midtrans.com/v2/{orderCode}/refund";
+
+            var authBytes = Encoding.UTF8.GetBytes($"{ServerKey}:");
+            var request = new HttpRequestMessage(HttpMethod.Post, apiBase);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(authBytes));
+            request.Content = JsonContent.Create(new
+            {
+                refund_key = refundKey,
+                amount = (long)Math.Round(amount),
+                reason
+            });
+
+            var response = await httpClient.SendAsync(request, cancellationToken);
+            var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return new MidtransRefundResult(
+                    false,
+                    refundKey,
+                    $"Auto-refund Midtrans tidak tersedia untuk kanal ini ({(int)response.StatusCode}): {raw}",
+                    raw);
+            }
+
+            using var doc = JsonDocument.Parse(raw);
+            var statusCode = doc.RootElement.TryGetProperty("status_code", out var sc) ? sc.GetString() : null;
+            var statusMsg = doc.RootElement.TryGetProperty("status_message", out var sm) ? sm.GetString() : null;
+            var ok = statusCode is "200" or "201";
+
+            return new MidtransRefundResult(
+                ok,
+                refundKey,
+                statusMsg ?? (ok ? "Dana berhasil di-refund via Midtrans." : $"Refund ditolak: {raw}"),
+                raw);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error refunding Midtrans transaction for {OrderCode}", orderCode);
+            return new MidtransRefundResult(false, refundKey, ex.Message);
+        }
+    }
+
     public bool VerifyNotificationSignature(string orderId, string statusCode, string grossAmount, string signatureKey)
     {
         if (UseSandboxSimulator && signatureKey == "SIMULATOR")

@@ -13,12 +13,24 @@ namespace LatsubnetBackend.Controllers;
 public class AdminController(IMediator mediator, IDigiflazzService digiflazzService) : ControllerBase
 {
     public record DepositRequest(decimal Amount, string Bank, string OwnerName);
+    public record RefundOrderRequest(bool ForceManualMark = false, string? Note = null);
     [HttpGet("orders")]
     [ProducesResponseType<List<OrderDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<List<OrderDto>>> GetAllOrders([FromQuery] string? status, CancellationToken ct)
     {
         var orders = await mediator.Send(new GetOrdersQuery(null, status), ct);
         return Ok(orders);
+    }
+
+    [HttpPost("orders/{orderCode}/refund")]
+    [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<OrderDto>> RefundOrder(string orderCode, [FromBody] RefundOrderRequest? request, CancellationToken ct)
+    {
+        var result = await mediator.Send(new RefundOrderCommand(
+            orderCode,
+            request?.ForceManualMark ?? false,
+            request?.Note), ct);
+        return Ok(result);
     }
 
     [HttpGet("digiflazz-balance")]
