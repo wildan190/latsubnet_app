@@ -4,6 +4,7 @@ import { formatRupiah } from '~/composables/useApi'
 
 const { apiFetch } = useApi()
 const { user, isAuthenticated, refreshProfile } = useAuth()
+const { openModal: openTopUpModal } = useTopUpModal()
 
 const products = ref<ProductDto[]>([])
 const webhookConfig = ref<WebhookConfigDto | null>(null)
@@ -576,10 +577,11 @@ async function submitOrder() {
                     <span>Pembayaran via Saldo Akun</span>
                   </span>
                   <UButton
-                    to="/wallet"
+                    type="button"
                     size="xs"
                     variant="link"
                     color="primary"
+                    @click="openTopUpModal"
                   >
                     Top-Up Saldo
                   </UButton>
@@ -610,10 +612,11 @@ async function submitOrder() {
                   >
                     <span>Saldo kurang {{ formatRupiah(orderAmount - userBalance) }}</span>
                     <UButton
-                      to="/wallet"
+                      type="button"
                       size="xs"
                       color="error"
                       variant="solid"
+                      @click="openTopUpModal"
                     >
                       Top-Up
                     </UButton>
@@ -646,10 +649,10 @@ async function submitOrder() {
       </section>
     </div>
 
-    <!-- Mobile Sticky Quick-Checkout Bar -->
+    <!-- Mobile Sticky Quick-Checkout Bar (floats above bottom navbar) -->
     <div
       v-if="selectedProduct"
-      class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-default bg-default/95 backdrop-blur px-4 py-3 flex items-center justify-between gap-3 shadow-lg"
+      class="lg:hidden fixed inset-x-4 bottom-20 z-40 rounded-xl border border-default/70 bg-default/90 backdrop-blur-md px-4 py-2.5 flex items-center justify-between gap-3 shadow-lg"
     >
       <div class="min-w-0">
         <div class="text-xs font-semibold truncate">

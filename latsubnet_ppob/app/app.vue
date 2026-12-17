@@ -1,5 +1,7 @@
 <script setup lang="ts">
 const { user, isAuthenticated, isAdmin, logout, refreshProfile } = useAuth()
+const { openModal: openTopUpModal } = useTopUpModal()
+const route = useRoute()
 const config = useRuntimeConfig()
 const scalarUrl = computed(() => config.public.apiBase.replace(/\/api\/?$/, '') + '/scalar/v1')
 
@@ -42,7 +44,7 @@ function handleLogout() {
 
 <template>
   <UApp>
-    <UHeader>
+    <UHeader :toggle="false">
       <template #left>
         <NuxtLink
           to="/"
@@ -77,16 +79,6 @@ function handleLogout() {
           </UButton>
           <ClientOnly>
             <UButton
-              v-if="isAuthenticated"
-              to="/wallet"
-              variant="ghost"
-              color="neutral"
-              size="sm"
-              icon="i-lucide-wallet"
-            >
-              Top-Up Saldo
-            </UButton>
-            <UButton
               v-if="isAdmin"
               to="/admin"
               variant="ghost"
@@ -120,11 +112,11 @@ function handleLogout() {
           </template>
           <template v-if="isAuthenticated">
             <UButton
-              to="/wallet"
               color="primary"
               variant="subtle"
               size="sm"
               icon="i-lucide-wallet"
+              @click="openTopUpModal"
             >
               {{ formatSaldo(user?.balance) }}
             </UButton>
@@ -158,7 +150,7 @@ function handleLogout() {
       </template>
     </UHeader>
 
-    <UMain>
+    <UMain class="pb-24 md:pb-0">
       <NuxtPage />
     </UMain>
 
@@ -189,5 +181,78 @@ function handleLogout() {
         </div>
       </template>
     </UFooter>
+
+    <ClientOnly>
+      <TopUpModal />
+
+      <!-- Mobile Floating Transparent Bottom Navbar -->
+      <nav
+        aria-label="Navigasi Bawah Mobile"
+        class="md:hidden fixed bottom-3 inset-x-4 z-50 rounded-2xl border border-default/60 bg-default/70 backdrop-blur-md shadow-lg px-2 py-1.5 flex items-center justify-around gap-1"
+      >
+        <NuxtLink
+          to="/"
+          class="flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium transition-colors"
+          :class="route.path === '/' ? 'text-primary bg-primary/10' : 'text-muted hover:text-default'"
+        >
+          <UIcon
+            name="i-lucide-zap"
+            class="size-4"
+          />
+          <span>Top-Up</span>
+        </NuxtLink>
+
+        <NuxtLink
+          to="/orders"
+          class="flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium transition-colors"
+          :class="route.path.startsWith('/orders') ? 'text-primary bg-primary/10' : 'text-muted hover:text-default'"
+        >
+          <UIcon
+            name="i-lucide-receipt-text"
+            class="size-4"
+          />
+          <span>Pesanan</span>
+        </NuxtLink>
+
+        <button
+          v-if="isAuthenticated"
+          type="button"
+          class="flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium text-muted hover:text-primary transition-colors cursor-pointer"
+          @click="openTopUpModal"
+        >
+          <UIcon
+            name="i-lucide-wallet"
+            class="size-4 text-primary"
+          />
+          <span>Saldo</span>
+        </button>
+
+        <NuxtLink
+          v-if="isAdmin"
+          to="/admin"
+          class="flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium transition-colors"
+          :class="route.path.startsWith('/admin') ? 'text-primary bg-primary/10' : 'text-muted hover:text-default'"
+        >
+          <UIcon
+            name="i-lucide-shield-check"
+            class="size-4"
+          />
+          <span>Admin</span>
+        </NuxtLink>
+
+        <NuxtLink
+          v-if="!isAuthenticated"
+          to="/auth"
+          class="flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium transition-colors"
+          :class="route.path.startsWith('/auth') ? 'text-primary bg-primary/10' : 'text-muted hover:text-default'"
+        >
+          <UIcon
+            name="i-lucide-log-in"
+            class="size-4"
+          />
+          <span>Masuk</span>
+        </NuxtLink>
+      </nav>
+    </ClientOnly>
   </UApp>
 </template>
