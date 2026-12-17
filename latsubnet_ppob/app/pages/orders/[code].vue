@@ -10,6 +10,16 @@ const webhookConfig = ref<WebhookConfigDto | null>(null)
 const loading = ref(true)
 const errorMsg = ref('')
 const simLoading = ref(false)
+const copiedSn = ref(false)
+
+async function copySn(sn: string) {
+  if (!import.meta.client) return
+  await navigator.clipboard.writeText(sn)
+  copiedSn.value = true
+  setTimeout(() => {
+    copiedSn.value = false
+  }, 2000)
+}
 
 async function loadOrder() {
   const code = String(route.params.code)
@@ -168,14 +178,29 @@ async function checkDigiflazzStatus() {
           </div>
           <div
             v-if="order.digiflazzSn"
-            class="sm:col-span-2 rounded-lg bg-elevated p-3"
+            class="sm:col-span-2 rounded-lg bg-elevated p-3.5 flex items-start justify-between gap-3"
           >
-            <dt class="text-xs text-muted">
-              Serial Number / Token / Ref
-            </dt>
-            <dd class="font-mono font-bold text-success mt-0.5">
-              {{ order.digiflazzSn }}
-            </dd>
+            <div class="min-w-0">
+              <dt class="text-xs text-muted">
+                Token PLN / Kode Voucher / Serial Number (SN)
+              </dt>
+              <dd class="font-mono font-bold text-success mt-1 break-all text-base">
+                {{ order.digiflazzSn }}
+              </dd>
+              <p class="text-[11px] text-muted mt-1">
+                Untuk Token PLN: masukkan 20 digit token di atas ke meteran. Untuk Top-Up Game langsung: item otomatis masuk ke ID akun dan kode di atas adalah nomor referensi resmi.
+              </p>
+            </div>
+            <UButton
+              size="xs"
+              variant="outline"
+              color="neutral"
+              :icon="copiedSn ? 'i-lucide-check' : 'i-lucide-copy'"
+              class="shrink-0"
+              @click="copySn(order.digiflazzSn)"
+            >
+              {{ copiedSn ? 'Tersalin' : 'Salin' }}
+            </UButton>
           </div>
           <div
             v-if="order.digiflazzMessage"
