@@ -70,6 +70,20 @@ const paymentMethods = [
   { code: 'SHOPEEPAY', label: 'ShopeePay', icon: 'i-lucide-wallet' }
 ]
 
+function getCategoryIcon(name: string): string {
+  const key = name.toUpperCase()
+  if (key === 'SEMUA') return 'i-lucide-layout-grid'
+  if (key.includes('PLN') || key.includes('LISTRIK')) return 'i-lucide-zap'
+  if (key.includes('PDAM') || key.includes('AIR')) return 'i-lucide-droplets'
+  if (key.includes('BPJS')) return 'i-lucide-heart-pulse'
+  if (key.includes('INTERNET') || key.includes('WIFI') || key.includes('DATA')) return 'i-lucide-wifi'
+  if (key.includes('TV')) return 'i-lucide-tv'
+  if (key.includes('TELKOMSEL') || key.includes('XL') || key.includes('INDOSAT') || key.includes('AXIS') || key.includes('TRI') || key.includes('SMARTFREN') || key.includes('BY.U') || key.includes('PULSA')) return 'i-lucide-smartphone'
+  if (key.includes('DANA') || key.includes('OVO') || key.includes('GOPAY') || key.includes('SHOPEE') || key.includes('LINKAJA') || key.includes('MONEY') || key.includes('WALLET')) return 'i-lucide-wallet'
+  if (key.includes('GAME') || key.includes('MOBILE LEGENDS') || key.includes('FREE FIRE') || key.includes('VALORANT') || key.includes('PUBG') || key.includes('GENSHIN') || key.includes('STEAM') || key.includes('ROBLOX') || key.includes('HONOR')) return 'i-lucide-gamepad-2'
+  return 'i-lucide-tag'
+}
+
 const categories = computed(() => {
   const counts = new Map<string, number>()
   for (const p of products.value) {
@@ -242,27 +256,56 @@ async function submitOrder() {
           />
         </div>
 
-        <!-- Category Filter -->
-        <div class="flex flex-wrap items-center gap-2">
-          <UButton
+        <!-- Category Icon Menu Grid -->
+        <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+          <button
             v-for="cat in visibleCategories"
             :key="cat.name"
-            size="xs"
-            :variant="selectedCategory === cat.name ? 'solid' : 'outline'"
-            :color="selectedCategory === cat.name ? 'primary' : 'neutral'"
+            type="button"
+            class="group flex flex-col items-center justify-center gap-1.5 rounded-xl border p-3 text-center transition-all cursor-pointer focus-visible:outline-3 outline-primary/40"
+            :class="selectedCategory === cat.name
+              ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary shadow-sm'
+              : 'border-default bg-default hover:border-primary/50 hover:bg-elevated/60'"
             @click="selectedCategory = cat.name"
           >
-            {{ cat.name }} ({{ cat.count }})
-          </UButton>
-          <UButton
+            <div
+              class="size-9 rounded-lg flex items-center justify-center transition-colors"
+              :class="selectedCategory === cat.name
+                ? 'bg-primary text-inverted'
+                : 'bg-elevated text-primary group-hover:bg-primary/15'"
+            >
+              <UIcon
+                :name="getCategoryIcon(cat.name)"
+                class="size-5"
+              />
+            </div>
+            <span class="text-xs font-semibold leading-tight line-clamp-1 w-full">
+              {{ cat.name }}
+            </span>
+            <span class="text-[10px] text-muted leading-none">
+              {{ cat.count }} item
+            </span>
+          </button>
+
+          <button
             v-if="categories.length > 10"
-            size="xs"
-            variant="ghost"
-            color="primary"
+            type="button"
+            class="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-default bg-elevated/40 p-3 text-center transition-colors hover:border-primary/50 cursor-pointer"
             @click="showAllCategories = !showAllCategories"
           >
-            {{ showAllCategories ? 'Ringkas' : `+${categories.length - 10} Kategori` }}
-          </UButton>
+            <div class="size-9 rounded-lg bg-default flex items-center justify-center text-primary">
+              <UIcon
+                :name="showAllCategories ? 'i-lucide-chevron-up' : 'i-lucide-grid-2x2-plus'"
+                class="size-5"
+              />
+            </div>
+            <span class="text-xs font-semibold leading-tight">
+              {{ showAllCategories ? 'Ringkas' : 'Lainnya' }}
+            </span>
+            <span class="text-[10px] text-muted leading-none">
+              {{ showAllCategories ? 'Tutup' : `+${categories.length - 10} menu` }}
+            </span>
+          </button>
         </div>
 
         <div
