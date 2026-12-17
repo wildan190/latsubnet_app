@@ -22,6 +22,49 @@ namespace LatsubnetBackend.Infrastructure.Persistence.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("LatsubnetBackend.Domain.Entities.ApiKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("KeyPrefix")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("api_keys", (string)null);
+                });
+
             modelBuilder.Entity("LatsubnetBackend.Domain.Entities.Order", b =>
                 {
                     b.Property<Guid>("Id")
@@ -379,6 +422,17 @@ namespace LatsubnetBackend.Infrastructure.Persistence.Migrations
                     b.ToTable("wallet_transactions", (string)null);
                 });
 
+            modelBuilder.Entity("LatsubnetBackend.Domain.Entities.ApiKey", b =>
+                {
+                    b.HasOne("LatsubnetBackend.Domain.Entities.User", "User")
+                        .WithMany("ApiKeys")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("LatsubnetBackend.Domain.Entities.Order", b =>
                 {
                     b.HasOne("LatsubnetBackend.Domain.Entities.Product", "Product")
@@ -431,6 +485,8 @@ namespace LatsubnetBackend.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LatsubnetBackend.Domain.Entities.User", b =>
                 {
+                    b.Navigation("ApiKeys");
+
                     b.Navigation("Orders");
 
                     b.Navigation("WalletTransactions");

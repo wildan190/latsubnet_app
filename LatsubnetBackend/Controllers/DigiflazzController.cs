@@ -1,12 +1,14 @@
 using LatsubnetBackend.Application.Common.Interfaces;
 using LatsubnetBackend.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace LatsubnetBackend.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[EnableRateLimiting("Inquiry")]
 public class DigiflazzController(IDigiflazzService digiflazzService, AppDbContext db) : ControllerBase
 {
     public record InquiryPlnRequest(string CustomerNo);

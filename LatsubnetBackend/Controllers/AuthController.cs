@@ -4,11 +4,13 @@ using LatsubnetBackend.Application.Features.Auth;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace LatsubnetBackend.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[EnableRateLimiting("Auth")]
 public class AuthController(IMediator mediator) : ControllerBase
 {
     [HttpPost("register")]

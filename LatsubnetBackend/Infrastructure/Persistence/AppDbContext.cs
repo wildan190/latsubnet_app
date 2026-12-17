@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<TransactionLog> TransactionLogs => Set<TransactionLog>();
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -121,6 +122,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasOne(w => w.User)
                 .WithMany(u => u.WalletTransactions)
                 .HasForeignKey(w => w.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ApiKey>(entity =>
+        {
+            entity.ToTable("api_keys");
+            entity.HasKey(k => k.Id);
+            entity.HasIndex(k => k.KeyHash).IsUnique();
+            entity.HasIndex(k => k.UserId);
+            entity.Property(k => k.Name).HasMaxLength(100).IsRequired();
+            entity.Property(k => k.KeyPrefix).HasMaxLength(32).IsRequired();
+            entity.Property(k => k.KeyHash).HasMaxLength(64).IsRequired();
+
+            entity.HasOne(k => k.User)
+                .WithMany(u => u.ApiKeys)
+                .HasForeignKey(k => k.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

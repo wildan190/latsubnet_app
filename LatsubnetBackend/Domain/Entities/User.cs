@@ -15,4 +15,5 @@ public class User
 
     public ICollection<Order> Orders { get; set; } = [];
     public ICollection<WalletTransaction> WalletTransactions { get; set; } = [];
+    public ICollection<ApiKey> ApiKeys { get; set; } = [];
 }

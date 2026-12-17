@@ -129,9 +129,14 @@ public class WebhooksController(IMediator mediator, IConfiguration configuration
     /// <summary>
     /// Dummy payment simulator for testing without real funds (only active when UseSandboxSimulator=true).
     /// </summary>
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
     [HttpPost("simulate/midtrans")]
     public async Task<IActionResult> SimulateMidtrans([FromBody] SimulatePaymentRequest request, CancellationToken ct)
     {
+        if (!bool.TryParse(configuration["Midtrans:UseSandboxSimulator"], out var simEnabled) || !simEnabled)
+        {
+            return Forbid();
+        }
         if (request.OrderCode.StartsWith("TOPUP-", StringComparison.OrdinalIgnoreCase))
         {
             var topupResult = await mediator.Send(new ProcessTopUpNotificationCommand(
@@ -173,10 +178,15 @@ public class WebhooksController(IMediator mediator, IConfiguration configuration
     /// <summary>
     /// Dummy Digiflazz callback simulator for testing order completion.
     /// </summary>
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
     [HttpPost("simulate/digiflazz")]
     [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<OrderDto>> SimulateDigiflazz([FromBody] SimulateDigiflazzRequest request, CancellationToken ct)
     {
+        if (!bool.TryParse(configuration["Digiflazz:UseSandboxSimulator"], out var simEnabled) || !simEnabled)
+        {
+            return Forbid();
+        }
         var sn = request.Sn ?? $"SN-OK-{DateTime.UtcNow:yyyyMMddHHmmss}";
         var raw = JsonSerializer.Serialize(new
         {

@@ -14,7 +14,9 @@ public class MappingConfig : IRegister
             .Map(dest => dest.ProfitMargin, src => src.SellingPrice - src.BasePrice);
 
         config.NewConfig<Order, OrderDto>()
-            .Map(dest => dest.Logs, src => src.TransactionLogs.OrderByDescending(l => l.CreatedAt));
+            .Map(dest => dest.Logs, src => src.TransactionLogs.Count > 0
+                ? src.TransactionLogs.OrderByDescending(l => l.CreatedAt).ToList()
+                : null);
 
         config.NewConfig<TransactionLog, TransactionLogDto>();
 

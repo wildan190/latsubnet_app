@@ -47,17 +47,54 @@ public class OrdersController(IMediator mediator) : ControllerBase
     public async Task<ActionResult<OrderDto>> GetByCode(string orderCode, CancellationToken ct)
     {
         var order = await mediator.Send(new GetOrderByCodeQuery(orderCode), ct);
-        return order is null ? NotFound() : Ok(order);
+        if (order is null) return NotFound();
+
+        var isAdmin = User.IsInRole("Admin");
+        var isOwner = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) && order.UserId == uid;
+
+        if (!isAdmin && !isOwner)
+        {
+            // Lindungi PII & raw webhook payload untuk akses publik tanpa login
+            var maskedLogs = order.Logs?
+                .Select(l => l with { PayloadJson = null })
+                .ToList();
+            order = order with
+            {
+                CustomerEmail = MaskEmail(order.CustomerEmail),
+                CustomerPhone = string.IsNullOrEmpty(order.CustomerPhone) ? null : "***",
+                Logs = maskedLogs
+            };
+        }
+
+        return Ok(order);
     }
 
+    [Authorize]
     [HttpPost("{orderCode}/check-status")]
     [EndpointSummary("Cek Status Transaksi ke Digiflazz")]
     [EndpointDescription("Mengecek ulang status transaksi Prepaid maupun Pascabayar (status-pasca) ke Digiflazz. Jika status berubah Gagal, saldo otomatis di-refund ke Saldo Akun.")]
     [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<OrderDto>> CheckStatus(string orderCode, CancellationToken ct)
     {
+        var existing = await mediator.Send(new GetOrderByCodeQuery(orderCode), ct);
+        if (existing is null) return NotFound();
+
+        var isAdmin = User.IsInRole("Admin");
+        var isOwner = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) && existing.UserId == uid;
+        if (!isAdmin && !isOwner)
+        {
+            return Forbid();
+        }
+
         var order = await mediator.Send(new CheckOrderStatusCommand(orderCode), ct);
         return Ok(order);
+    }
+
+    private static string MaskEmail(string email)
+    {
+        var at = email.IndexOf('@');
+        if (at <= 1) return "***";
+        return $"{email[0]}***{email[at..]}";
     }
 
     [Authorize]

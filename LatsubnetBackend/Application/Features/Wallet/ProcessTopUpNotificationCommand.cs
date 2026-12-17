@@ -41,6 +41,13 @@ public class ProcessTopUpNotificationCommandHandler(
 
         if (isSettled)
         {
+            if (decimal.TryParse(request.GrossAmount, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var grossAmt)
+                && grossAmt > 0
+                && grossAmt < topup.Amount)
+            {
+                throw new InvalidOperationException("Nominal pembayaran Midtrans lebih kecil dari nominal top-up.");
+            }
+
             await using var dbTx = await db.Database.BeginTransactionAsync(cancellationToken);
 
             // Atomic claim: hanya 1 notifikasi yang boleh mengkredit saldo

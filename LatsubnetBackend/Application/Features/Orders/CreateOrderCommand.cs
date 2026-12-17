@@ -167,7 +167,15 @@ public class CreateOrderCommandHandler(
         }
 
         // 2. Cek saldo Digiflazz & teruskan order (di luar DB lock agar tidak menahan lock selama HTTP call)
-        var balanceResult = await digiflazzService.CheckBalanceAsync(cancellationToken);
+        DigiflazzBalanceResult balanceResult;
+        try
+        {
+            balanceResult = await digiflazzService.CheckBalanceAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            balanceResult = new DigiflazzBalanceResult(false, 0, $"Koneksi ke Digiflazz gagal: {ex.Message}");
+        }
         db.TransactionLogs.Add(new TransactionLog
         {
             OrderId = order.Id,
@@ -195,9 +203,18 @@ public class CreateOrderCommandHandler(
             return mapper.Map<OrderDto>(order);
         }
 
-        var digiResult = isPostpaid
-            ? await digiflazzService.PayPostpaidAsync(order.BuyerSkuCode, order.CustomerNo, orderCode, cancellationToken)
-            : await digiflazzService.CreateTransactionAsync(order.BuyerSkuCode, order.CustomerNo, orderCode, maxPrice: order.Amount, cancellationToken: cancellationToken);
+        DigiflazzOrderResult digiResult;
+        try
+        {
+            digiResult = isPostpaid
+                ? await digiflazzService.PayPostpaidAsync(order.BuyerSkuCode, order.CustomerNo, orderCode, cancellationToken)
+                : await digiflazzService.CreateTransactionAsync(order.BuyerSkuCode, order.CustomerNo, orderCode, maxPrice: order.Amount, cancellationToken: cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            // Pada timeout/network error, pertahankan status Processing (jangan auto-refund agar tidak double-spend jika Digiflazz sudah memproses)
+            digiResult = new DigiflazzOrderResult(true, "Pending", null, $"Timeout / gangguan jaringan saat menghubungi Digiflazz: {ex.Message}");
+        }
 
         // Catat harga modal aktual dari respons Digiflazz agar perhitungan revenue & margin akurat
         if (digiResult.Price.HasValue && digiResult.Price.Value > 0)

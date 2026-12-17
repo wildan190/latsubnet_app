@@ -1,16 +1,20 @@
 using System.Net;
 using System.Text;
+using System.Threading.RateLimiting;
 using FluentValidation;
 using LatsubnetBackend.Application.Common.Behaviors;
 using LatsubnetBackend.Application.Common.Interfaces;
 using LatsubnetBackend.Infrastructure.Persistence;
+using LatsubnetBackend.Infrastructure.Security;
 using LatsubnetBackend.Infrastructure.Services;
 using LatsubnetBackend.Middleware;
 using Mapster;
 using MapsterMapper;
 using MediatR;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
@@ -46,6 +50,10 @@ builder.Services.AddOpenApi(options =>
             3. **Settlement Top-Up (`POST /api/webhooks/midtrans`)**: Webhook Midtrans memverifikasi SHA-512 signature lalu mengkredit `User.Balance` secara atomik di dalam `BeginTransactionAsync`.
             4. **Pembelian Produk (`POST /api/orders`)**: Wajib login (`Bearer`). Saldo user dipotong atomik di dalam `BeginTransactionAsync` (`Balance >= Amount`), stok dicek, lalu transaksi diteruskan ke Digiflazz (`max_price` = harga jual, dan `BasePrice` dicatat sesuai harga aktual Digiflazz).
             5. **Auto-Refund ke Saldo**: Jika eksekusi Digiflazz gagal (saat order, webhook `/payload` / `/api/webhooks/digiflazz`, atau `POST /api/orders/{orderCode}/check-status`), dana otomatis dikembalikan ke `User.Balance` di dalam DB Transaction sehingga dapat dipakai kembali.
+
+            ### Open API v1 (Untuk Integrasi Partner / Reseller)
+            1. Generate API Key melalui `POST /api/apikeys` (login JWT) → simpan key `lsub_live_...`.
+            2. Kirim header `X-Api-Key: lsub_live_...` ke endpoint `/api/v1/open/*` (`GET /balance`, `GET /products`, `POST /inquiry-pln`, `POST /inquiry-postpaid`, `POST /orders`, `GET /orders/{orderCode}`, `POST /orders/{orderCode}/check-status`).
             """;
 
         document.Components ??= new Microsoft.OpenApi.OpenApiComponents();
@@ -56,6 +64,13 @@ builder.Services.AddOpenApi(options =>
             Scheme = "bearer",
             BearerFormat = "JWT",
             Description = "Masukkan JWT token dari endpoint /api/auth/login"
+        };
+        document.Components.SecuritySchemes["ApiKey"] = new Microsoft.OpenApi.OpenApiSecurityScheme
+        {
+            Type = Microsoft.OpenApi.SecuritySchemeType.ApiKey,
+            In = Microsoft.OpenApi.ParameterLocation.Header,
+            Name = ApiKeyAuthenticationHandler.HeaderName,
+            Description = "Masukkan API Key dari endpoint /api/apikeys untuk mengakses /api/v1/open/*"
         };
 
         return Task.CompletedTask;
@@ -125,8 +140,34 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
-    });
+    })
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(
+        ApiKeyAuthenticationHandler.SchemeName, _ => { });
 builder.Services.AddAuthorization();
+
+// Rate Limiting (proteksi brute-force Auth, spam Inquiry Digiflazz, dan Open API)
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("Auth", o =>
+    {
+        o.PermitLimit = 15;
+        o.Window = TimeSpan.FromMinutes(1);
+        o.QueueLimit = 0;
+    });
+    options.AddFixedWindowLimiter("Inquiry", o =>
+    {
+        o.PermitLimit = 30;
+        o.Window = TimeSpan.FromMinutes(1);
+        o.QueueLimit = 0;
+    });
+    options.AddFixedWindowLimiter("OpenApi", o =>
+    {
+        o.PermitLimit = 60;
+        o.Window = TimeSpan.FromMinutes(1);
+        o.QueueLimit = 0;
+    });
+});
 
 // Application & Gateway Services
 // Hindari Brotli auto-decompression untuk mitigasi celah dekompresi Brotli (CVE-2026-111497)
@@ -171,6 +212,7 @@ app.MapScalarApiReference(options =>
 });
 
 app.UseCors("NuxtFrontend");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

@@ -46,6 +46,7 @@ public class SyncDigiflazzProductsCommandHandler(
             if (existingBySku.TryGetValue(sku, out var existing))
             {
                 existing.Name = item.ProductName;
+                existing.Category = string.IsNullOrWhiteSpace(item.Brand) ? item.Category : ToTitleCase(item.Brand);
                 existing.Brand = item.Brand;
                 existing.Type = item.Type;
                 existing.Description = item.Description;
@@ -83,6 +84,7 @@ public class SyncDigiflazzProductsCommandHandler(
                     InputPattern = defaultPattern
                 };
                 db.Products.Add(product);
+                existingBySku[sku] = product;
                 inserted++;
             }
         }

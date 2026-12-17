@@ -29,6 +29,13 @@ public class CheckOrderStatusCommandHandler(
             throw new InvalidOperationException("Pembayaran order ini belum lunas.");
         }
 
+        // Sesuai dokumentasi Digiflazz: cegah pemanggilan cek status berulang < 1 menit (anti race-condition)
+        if (order.UpdatedAt > DateTime.UtcNow.AddSeconds(-60) &&
+            order.TransactionLogs.Any(l => l.EventType == "DigiflazzCheckStatus" && l.CreatedAt > DateTime.UtcNow.AddSeconds(-60)))
+        {
+            throw new InvalidOperationException("Mohon tunggu minimal 1 menit sebelum melakukan cek status ulang.");
+        }
+
         var isPostpaid = string.Equals(order.Product?.Type, "Pascabayar", StringComparison.OrdinalIgnoreCase);
         var refId = order.DigiflazzRefId ?? order.OrderCode;
 
