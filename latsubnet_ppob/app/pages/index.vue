@@ -3,7 +3,7 @@ import type { OrderDto, ProductDto, WebhookConfigDto } from '~/composables/useAp
 import { formatRupiah } from '~/composables/useApi'
 
 const { apiFetch } = useApi()
-const { user, isAuthenticated, refreshProfile } = useAuth()
+const { user, isAuthenticated, isAdmin, refreshProfile } = useAuth()
 const { openModal: openTopUpModal } = useTopUpModal()
 
 const products = ref<ProductDto[]>([])
@@ -577,6 +577,7 @@ async function submitOrder() {
                     <span>Pembayaran via Saldo Akun</span>
                   </span>
                   <UButton
+                    v-if="isAuthenticated && !isAdmin"
                     type="button"
                     size="xs"
                     variant="link"
@@ -612,6 +613,7 @@ async function submitOrder() {
                   >
                     <span>Saldo kurang {{ formatRupiah(orderAmount - userBalance) }}</span>
                     <UButton
+                      v-if="!isAdmin"
                       type="button"
                       size="xs"
                       color="error"
