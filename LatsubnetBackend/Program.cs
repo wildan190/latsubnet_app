@@ -31,7 +31,36 @@ builder.WebHost.ConfigureKestrel(options =>
 
 // Controllers & OpenAPI + Scalar
 builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info.Title = "Latsubnet PPOB API";
+        document.Info.Version = "v1";
+        document.Info.Description = """
+            REST API Marketplace PPOB (Pulsa, Paket Data, Token PLN, Top-Up Game, dan Tagihan Pascabayar) dengan arsitektur CQRS (MediatR + FluentValidation + Mapster + MySQL + Redis).
+
+            ### Alur Transaksi (Wallet + DB Transaction)
+            1. **Auth (`POST /api/auth/register` / `POST /api/auth/login`)**: Dapatkan JWT Bearer token.
+            2. **Top-Up Saldo (`POST /api/wallet/topup`)**: Buyer membuat tagihan top-up saldo via Midtrans Snap (`TOPUP-...`).
+            3. **Settlement Top-Up (`POST /api/webhooks/midtrans`)**: Webhook Midtrans memverifikasi SHA-512 signature lalu mengkredit `User.Balance` secara atomik di dalam `BeginTransactionAsync`.
+            4. **Pembelian Produk (`POST /api/orders`)**: Wajib login (`Bearer`). Saldo user dipotong atomik di dalam `BeginTransactionAsync` (`Balance >= Amount`), stok dicek, lalu transaksi diteruskan ke Digiflazz (`max_price` = harga jual, dan `BasePrice` dicatat sesuai harga aktual Digiflazz).
+            5. **Auto-Refund ke Saldo**: Jika eksekusi Digiflazz gagal (saat order, webhook `/payload` / `/api/webhooks/digiflazz`, atau `POST /api/orders/{orderCode}/check-status`), dana otomatis dikembalikan ke `User.Balance` di dalam DB Transaction sehingga dapat dipakai kembali.
+            """;
+
+        document.Components ??= new Microsoft.OpenApi.OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, Microsoft.OpenApi.IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes["Bearer"] = new Microsoft.OpenApi.OpenApiSecurityScheme
+        {
+            Type = Microsoft.OpenApi.SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "Masukkan JWT token dari endpoint /api/auth/login"
+        };
+
+        return Task.CompletedTask;
+    });
+});
 
 // CORS for Nuxt Frontend (mendukung multiple origin dipisah koma di App:FrontendUrl)
 var rawFrontendUrls = builder.Configuration["App:FrontendUrl"] ?? "http://localhost:3000";

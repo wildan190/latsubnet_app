@@ -15,6 +15,8 @@ public class WalletController(IMediator mediator) : ControllerBase
     public record TopUpRequest(decimal Amount, string PaymentMethod = "QRIS");
 
     [HttpGet]
+    [EndpointSummary("Lihat Saldo & Mutasi Wallet")]
+    [EndpointDescription("Mengambil saldo akun user yang sedang login beserta 50 riwayat mutasi terakhir (TopUp, Debit, Refund).")]
     [ProducesResponseType<WalletSummaryDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<WalletSummaryDto>> GetWallet(CancellationToken ct)
     {
@@ -29,6 +31,8 @@ public class WalletController(IMediator mediator) : ControllerBase
     }
 
     [HttpPost("topup")]
+    [EndpointSummary("Buat Tagihan Top-Up Saldo (Midtrans Snap)")]
+    [EndpointDescription("Membuat transaksi Top-Up saldo minimal Rp 10.000 via Midtrans Snap (kode referensi TOPUP-...). Saldo bertambah otomatis setelah webhook Midtrans settlement.")]
     [ProducesResponseType<WalletTransactionDto>(StatusCodes.Status201Created)]
     public async Task<ActionResult<WalletTransactionDto>> CreateTopUp([FromBody] TopUpRequest request, CancellationToken ct)
     {

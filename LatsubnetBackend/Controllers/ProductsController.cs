@@ -51,6 +51,8 @@ public class ProductsController(IMediator mediator) : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPost("sync-digiflazz")]
+    [EndpointSummary("Sinkronisasi Katalog & Stok dari Digiflazz")]
+    [EndpointDescription("Menarik daftar harga Prepaid & Pascabayar dari Digiflazz, memperbarui harga modal/stok, dan membersihkan produk lama yang tidak tersedia.")]
     [ProducesResponseType<SyncProductsResult>(StatusCodes.Status200OK)]
     public async Task<ActionResult<SyncProductsResult>> SyncDigiflazz([FromQuery] decimal markup = 1500m, CancellationToken ct = default)
     {
@@ -62,6 +64,8 @@ public class ProductsController(IMediator mediator) : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPost("apply-margin")]
+    [EndpointSummary("Terapkan Margin Harga Jual Massal")]
+    [EndpointDescription("Mengatur harga jual produk (BasePrice + MarkupAmount) untuk semua produk atau per kategori tanpa memanggil API Digiflazz.")]
     [ProducesResponseType<object>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ApplyMargin([FromBody] ApplyMarginRequest request, CancellationToken ct)
     {

@@ -53,6 +53,8 @@ public class WebhooksController(IMediator mediator, IConfiguration configuration
     }
 
     [HttpPost("midtrans")]
+    [EndpointSummary("Webhook Notifikasi Midtrans (Top-Up Saldo)")]
+    [EndpointDescription("Menerima callback Midtrans untuk TOPUP-... (mengkredit Saldo Akun secara atomik) maupun order PPOB.")]
     public async Task<IActionResult> MidtransNotification(CancellationToken ct)
     {
         using var reader = new StreamReader(Request.Body);
@@ -95,6 +97,8 @@ public class WebhooksController(IMediator mediator, IConfiguration configuration
 
     [HttpPost("digiflazz")]
     [HttpPost("/payload")]
+    [EndpointSummary("Webhook Callback Digiflazz")]
+    [EndpointDescription("Menerima callback status Sukses/Gagal dari Digiflazz (verifikasi X-Hub-Signature HMAC-SHA1). Jika Gagal, dana otomatis di-refund ke Saldo Akun.")]
     public async Task<IActionResult> DigiflazzWebhook(CancellationToken ct)
     {
         using var reader = new StreamReader(Request.Body);

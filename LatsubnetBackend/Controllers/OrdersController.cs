@@ -20,6 +20,8 @@ public class OrdersController(IMediator mediator) : ControllerBase
 
     [Authorize]
     [HttpPost]
+    [EndpointSummary("Beli Produk PPOB Pakai Saldo Akun")]
+    [EndpointDescription("Memotong Saldo Akun & stok secara atomik (DB Transaction), mencatat mutasi Debit, lalu meneruskan order ke Digiflazz. Jika Digiflazz gagal, dana otomatis di-refund ke Saldo Akun.")]
     [ProducesResponseType<OrderDto>(StatusCodes.Status201Created)]
     public async Task<ActionResult<OrderDto>> Create([FromBody] CreateOrderRequest request, CancellationToken ct)
     {
@@ -49,6 +51,8 @@ public class OrdersController(IMediator mediator) : ControllerBase
     }
 
     [HttpPost("{orderCode}/check-status")]
+    [EndpointSummary("Cek Status Transaksi ke Digiflazz")]
+    [EndpointDescription("Mengecek ulang status transaksi Prepaid maupun Pascabayar (status-pasca) ke Digiflazz. Jika status berubah Gagal, saldo otomatis di-refund ke Saldo Akun.")]
     [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<OrderDto>> CheckStatus(string orderCode, CancellationToken ct)
     {
