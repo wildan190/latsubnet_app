@@ -16,17 +16,17 @@ public class OrdersController(IMediator mediator) : ControllerBase
         string CustomerNo,
         string CustomerEmail,
         string? CustomerPhone,
-        string PaymentMethod);
+        string PaymentMethod = "WALLET");
 
+    [Authorize]
     [HttpPost]
     [ProducesResponseType<OrderDto>(StatusCodes.Status201Created)]
     public async Task<ActionResult<OrderDto>> Create([FromBody] CreateOrderRequest request, CancellationToken ct)
     {
-        Guid? userId = null;
         var sub = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (Guid.TryParse(sub, out var parsed))
+        if (!Guid.TryParse(sub, out var userId))
         {
-            userId = parsed;
+            return Unauthorized();
         }
 
         var order = await mediator.Send(new CreateOrderCommand(

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using FluentValidation;
 using LatsubnetBackend.Application.Common.Interfaces;
 using LatsubnetBackend.Application.DTOs;
+using LatsubnetBackend.Application.Features.Products;
 using LatsubnetBackend.Domain.Entities;
 using LatsubnetBackend.Infrastructure.Persistence;
 using MapsterMapper;
@@ -11,19 +12,18 @@ using Microsoft.EntityFrameworkCore;
 namespace LatsubnetBackend.Application.Features.Orders;
 
 public record CreateOrderCommand(
-    Guid? UserId,
+    Guid UserId,
     Guid ProductId,
     string CustomerNo,
     string CustomerEmail,
     string? CustomerPhone,
-    string PaymentMethod) : IRequest<OrderDto>;
+    string PaymentMethod = "WALLET") : IRequest<OrderDto>;
 
 public class CreateOrderCommandValidator : AbstractValidator<CreateOrderCommand>
 {
-    private static readonly string[] AllowedMethods = ["QRIS", "BCA_VA", "BNI_VA", "BRI_VA", "GOPAY", "SHOPEEPAY"];
-
     public CreateOrderCommandValidator()
     {
+        RuleFor(x => x.UserId).NotEmpty().WithMessage("Silakan login terlebih dahulu untuk membayar dengan saldo.");
         RuleFor(x => x.ProductId).NotEmpty().WithMessage("Produk wajib dipilih.");
 
         RuleFor(x => x.CustomerNo)
@@ -34,19 +34,13 @@ public class CreateOrderCommandValidator : AbstractValidator<CreateOrderCommand>
         RuleFor(x => x.CustomerEmail)
             .NotEmpty().WithMessage("Email wajib diisi.")
             .EmailAddress().WithMessage("Format email tidak valid.");
-
-        RuleFor(x => x.PaymentMethod)
-            .NotEmpty()
-            .Must(m => AllowedMethods.Contains(m.ToUpperInvariant()))
-            .WithMessage("Metode pembayaran tidak didukung. Pilih: QRIS, BCA_VA, BNI_VA, BRI_VA, GOPAY, atau SHOPEEPAY.");
     }
 }
 
 public class CreateOrderCommandHandler(
     AppDbContext db,
-    IMidtransService midtransService,
     IDigiflazzService digiflazzService,
-    IConfiguration configuration,
+    IRedisCacheService cache,
     IMapper mapper) : IRequestHandler<CreateOrderCommand, OrderDto>
 {
     public async Task<OrderDto> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
@@ -68,13 +62,11 @@ public class CreateOrderCommandHandler(
         if (!string.IsNullOrWhiteSpace(product.InputPattern) &&
             !Regex.IsMatch(customerNo, product.InputPattern))
         {
-            throw new ValidationException($"Format ID tujuan tidak valid untuk {product.Category}. {product.InputHint}");
+            throw new ValidationException(
+                [new FluentValidation.Results.ValidationFailure(nameof(request.CustomerNo), $"Format ID tujuan tidak valid untuk {product.Category}. {product.InputHint}")]);
         }
 
         var orderCode = $"PPOB-{DateTime.UtcNow:yyyyMMddHHmmss}-{Random.Shared.Next(1000, 9999)}";
-        var publicBaseUrl = (configuration["App:PublicBaseUrl"] ?? "http://localhost:5000").TrimEnd('/');
-        var notificationUrl = $"{publicBaseUrl}/api/webhooks/midtrans";
-
         var basePrice = product.BasePrice;
         var amount = product.SellingPrice;
         var isPostpaid = string.Equals(product.Type, "Pascabayar", StringComparison.OrdinalIgnoreCase);
@@ -104,68 +96,152 @@ public class CreateOrderCommandHandler(
             CustomerPhone = request.CustomerPhone?.Trim(),
             BasePrice = basePrice,
             Amount = amount,
-            PaymentMethod = request.PaymentMethod.Trim().ToUpperInvariant(),
-            PaymentGateway = "Midtrans",
-            PaymentStatus = "Pending",
-            DigiflazzStatus = "Pending"
+            PaymentMethod = "WALLET",
+            PaymentGateway = "Saldo Akun",
+            PaymentStatus = "Paid",
+            PaidAt = DateTime.UtcNow,
+            DigiflazzRefId = orderCode,
+            DigiflazzStatus = "Processing"
         };
 
-        db.Orders.Add(order);
-        db.TransactionLogs.Add(new TransactionLog
+        // 1. DB Transaction: potong saldo user + kurangi stok (jika terbatas) + simpan Order & mutasi Wallet secara atomik
+        await using (var dbTx = await db.Database.BeginTransactionAsync(cancellationToken))
         {
-            OrderId = order.Id,
-            EventType = "OrderCreated",
-            Source = "System",
-            Status = "Pending",
-            Message = $"Order {orderCode} dibuat untuk {product.Name} ke tujuan {customerNo}."
-        });
+            var deducted = await db.Users
+                .Where(u => u.Id == request.UserId && u.IsActive && u.Balance >= amount)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(u => u.Balance, u => u.Balance - amount)
+                    .SetProperty(u => u.UpdatedAt, DateTime.UtcNow), cancellationToken);
 
-        var snap = await midtransService.CreateSnapTransactionAsync(
-            order.OrderCode,
-            order.Amount,
-            order.ProductName,
-            order.CustomerEmail,
-            order.CustomerPhone,
-            order.PaymentMethod,
-            notificationUrl,
-            cancellationToken);
+            if (deducted == 0)
+            {
+                await dbTx.RollbackAsync(cancellationToken);
+                throw new InvalidOperationException("Saldo akun tidak mencukupi. Silakan top-up saldo terlebih dahulu.");
+            }
 
-        if (!snap.Success)
-        {
+            if (!product.UnlimitedStock)
+            {
+                var stockOk = await db.Products
+                    .Where(p => p.Id == product.Id && p.Stock > 0)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(p => p.Stock, p => p.Stock - 1)
+                        .SetProperty(p => p.UpdatedAt, DateTime.UtcNow), cancellationToken);
+
+                if (stockOk == 0)
+                {
+                    await dbTx.RollbackAsync(cancellationToken);
+                    throw new InvalidOperationException("Stok produk di Digiflazz baru saja habis.");
+                }
+
+                await cache.RemoveAsync(GetProductsQueryHandler.ActiveProductsCacheKey, cancellationToken);
+            }
+
+            var newBalance = await db.Users
+                .Where(u => u.Id == request.UserId)
+                .Select(u => u.Balance)
+                .FirstAsync(cancellationToken);
+
+            db.Orders.Add(order);
+            db.WalletTransactions.Add(new WalletTransaction
+            {
+                UserId = request.UserId,
+                Type = "Debit",
+                Amount = -amount,
+                BalanceAfter = newBalance,
+                ReferenceCode = orderCode,
+                Status = "Success",
+                PaymentMethod = "WALLET",
+                Description = $"Pembelian {product.Name} ke {customerNo}"
+            });
             db.TransactionLogs.Add(new TransactionLog
             {
                 OrderId = order.Id,
-                EventType = "Error",
-                Source = "Midtrans",
-                Status = "Failed",
-                Message = snap.Message,
-                PayloadJson = snap.RawJson
+                EventType = "WalletPaid",
+                Source = "Wallet",
+                Status = "Paid",
+                Message = $"Saldo terpotong Rp {amount:N0} (sisa saldo: Rp {newBalance:N0})."
             });
+
             await db.SaveChangesAsync(cancellationToken);
-            throw new InvalidOperationException($"Gagal membuat transaksi pembayaran: {snap.Message}");
+            await dbTx.CommitAsync(cancellationToken);
         }
 
-        order.MidtransSnapToken = snap.Token;
-        order.MidtransRedirectUrl = snap.RedirectUrl;
+        // 2. Cek saldo Digiflazz & teruskan order (di luar DB lock agar tidak menahan lock selama HTTP call)
+        var balanceResult = await digiflazzService.CheckBalanceAsync(cancellationToken);
+        db.TransactionLogs.Add(new TransactionLog
+        {
+            OrderId = order.Id,
+            EventType = "DigiflazzBalanceCheck",
+            Source = "Digiflazz",
+            Status = balanceResult.Success ? "OK" : "Error",
+            Message = balanceResult.Success
+                ? $"Saldo Digiflazz: Rp {balanceResult.Balance:N0} (Dibutuhkan: Rp {order.BasePrice:N0})"
+                : balanceResult.Message,
+            PayloadJson = balanceResult.RawJson
+        });
+
+        if (!balanceResult.Success || balanceResult.Balance < order.BasePrice)
+        {
+            order.DigiflazzStatus = "Failed";
+            order.DigiflazzMessage = balanceResult.Success
+                ? "Saldo akun Digiflazz tidak mencukupi untuk memproses pesanan."
+                : $"Gagal cek saldo Digiflazz: {balanceResult.Message}";
+            order.UpdatedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+
+            await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
+                db, cache, order, order.DigiflazzMessage, restoreStock: !product.UnlimitedStock, cancellationToken);
+
+            return mapper.Map<OrderDto>(order);
+        }
+
+        var digiResult = isPostpaid
+            ? await digiflazzService.PayPostpaidAsync(order.BuyerSkuCode, order.CustomerNo, orderCode, cancellationToken)
+            : await digiflazzService.CreateTransactionAsync(order.BuyerSkuCode, order.CustomerNo, orderCode, maxPrice: order.Amount, cancellationToken: cancellationToken);
+
+        // Catat harga modal aktual dari respons Digiflazz agar perhitungan revenue & margin akurat
+        if (digiResult.Price.HasValue && digiResult.Price.Value > 0)
+        {
+            order.BasePrice = digiResult.Price.Value;
+            if (product.BasePrice != digiResult.Price.Value)
+            {
+                product.BasePrice = digiResult.Price.Value;
+                product.UpdatedAt = DateTime.UtcNow;
+                await cache.RemoveAsync(GetProductsQueryHandler.ActiveProductsCacheKey, cancellationToken);
+            }
+        }
+
+        order.DigiflazzStatus = digiResult.Status.Trim().ToLowerInvariant() switch
+        {
+            "sukses" or "success" => "Success",
+            "gagal" or "failed" => "Failed",
+            _ => "Processing"
+        };
+        order.DigiflazzSn = digiResult.Sn;
+        order.DigiflazzMessage = digiResult.Message;
+        if (order.DigiflazzStatus == "Success")
+        {
+            order.CompletedAt = DateTime.UtcNow;
+        }
         order.UpdatedAt = DateTime.UtcNow;
 
         db.TransactionLogs.Add(new TransactionLog
         {
             OrderId = order.Id,
-            EventType = "MidtransSnapCreated",
-            Source = "Midtrans",
-            Status = "Pending",
-            Message = $"Snap token dibuat. Notification URL: {notificationUrl}",
-            PayloadJson = snap.RawJson
+            EventType = "DigiflazzOrderSent",
+            Source = "Digiflazz",
+            Status = order.DigiflazzStatus,
+            Message = digiResult.Message,
+            PayloadJson = digiResult.RawJson
         });
-
         await db.SaveChangesAsync(cancellationToken);
 
-        var created = await db.Orders
-            .Include(o => o.TransactionLogs)
-            .AsNoTracking()
-            .FirstAsync(o => o.Id == order.Id, cancellationToken);
+        if (order.DigiflazzStatus == "Failed")
+        {
+            await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
+                db, cache, order, $"Top-up Digiflazz gagal: {digiResult.Message}", restoreStock: !product.UnlimitedStock, cancellationToken);
+        }
 
-        return mapper.Map<OrderDto>(created);
+        return mapper.Map<OrderDto>(order);
     }
 }

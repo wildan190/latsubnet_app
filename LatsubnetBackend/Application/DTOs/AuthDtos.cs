@@ -6,6 +6,7 @@ public record UserDto(
     string Email,
     string? PhoneNumber,
     string Role,
+    decimal Balance,
     bool IsActive,
     DateTime CreatedAt);
 

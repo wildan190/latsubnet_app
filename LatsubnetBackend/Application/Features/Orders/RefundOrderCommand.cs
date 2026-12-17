@@ -1,6 +1,5 @@
 using LatsubnetBackend.Application.Common.Interfaces;
 using LatsubnetBackend.Application.DTOs;
-using LatsubnetBackend.Domain.Entities;
 using LatsubnetBackend.Infrastructure.Persistence;
 using MapsterMapper;
 using MediatR;
@@ -12,7 +11,7 @@ public record RefundOrderCommand(string OrderCode, bool ForceManualMark = false,
 
 public class RefundOrderCommandHandler(
     AppDbContext db,
-    IMidtransService midtransService,
+    IRedisCacheService cache,
     IMapper mapper) : IRequestHandler<RefundOrderCommand, OrderDto>
 {
     public async Task<OrderDto> Handle(RefundOrderCommand request, CancellationToken cancellationToken)
@@ -32,43 +31,14 @@ public class RefundOrderCommandHandler(
             throw new InvalidOperationException($"Order dengan status pembayaran '{order.PaymentStatus}' tidak dapat di-refund.");
         }
 
-        if (request.ForceManualMark)
-        {
-            order.PaymentStatus = "Refunded";
-            order.UpdatedAt = DateTime.UtcNow;
-            db.TransactionLogs.Add(new TransactionLog
-            {
-                OrderId = order.Id,
-                EventType = "ManualRefund",
-                Source = "Admin",
-                Status = "Refunded",
-                Message = string.IsNullOrWhiteSpace(request.Note)
-                    ? $"Admin menandai dana Rp {order.Amount:N0} telah dikembalikan secara manual."
-                    : $"Refund manual admin: {request.Note.Trim()}"
-            });
-            await db.SaveChangesAsync(cancellationToken);
-            return mapper.Map<OrderDto>(order);
-        }
-
-        var res = await midtransService.RefundTransactionAsync(
-            order.OrderCode,
-            order.Amount,
-            request.Note ?? "Refund order gagal oleh admin",
+        await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
+            db,
+            cache,
+            order,
+            request.Note ?? "Refund ke Saldo Akun oleh Admin",
+            restoreStock: false,
             cancellationToken);
 
-        order.PaymentStatus = res.Success ? "Refunded" : "RefundPending";
-        order.UpdatedAt = DateTime.UtcNow;
-        db.TransactionLogs.Add(new TransactionLog
-        {
-            OrderId = order.Id,
-            EventType = "MidtransRefund",
-            Source = "Admin",
-            Status = order.PaymentStatus,
-            Message = res.Message,
-            PayloadJson = res.RawJson
-        });
-
-        await db.SaveChangesAsync(cancellationToken);
         return mapper.Map<OrderDto>(order);
     }
 }

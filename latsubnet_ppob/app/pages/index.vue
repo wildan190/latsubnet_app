@@ -3,7 +3,7 @@ import type { OrderDto, ProductDto, WebhookConfigDto } from '~/composables/useAp
 import { formatRupiah } from '~/composables/useApi'
 
 const { apiFetch } = useApi()
-const { user } = useAuth()
+const { user, isAuthenticated, refreshProfile } = useAuth()
 
 const products = ref<ProductDto[]>([])
 const webhookConfig = ref<WebhookConfigDto | null>(null)
@@ -17,7 +17,6 @@ const selectedProduct = ref<ProductDto | null>(null)
 const customerNo = ref('')
 const customerEmail = ref('')
 const customerPhone = ref('')
-const paymentMethod = ref('QRIS')
 const submitting = ref(false)
 const submitError = ref('')
 
@@ -33,6 +32,15 @@ const isPlnPrepaid = computed(() => {
 })
 
 const isPostpaid = computed(() => selectedProduct.value?.type === 'Pascabayar')
+const userBalance = computed(() => user.value?.balance ?? 0)
+const orderAmount = computed(() => {
+  if (!selectedProduct.value) return 0
+  if (isPostpaid.value && pascaInfo.value?.success) {
+    return pascaInfo.value.sellingPrice || pascaInfo.value.price
+  }
+  return selectedProduct.value.sellingPrice
+})
+const hasEnoughBalance = computed(() => isAuthenticated.value && userBalance.value >= orderAmount.value)
 
 watch([selectedProduct, customerNo], () => {
   plnInfo.value = null
@@ -60,15 +68,6 @@ async function checkInquiry() {
     checkingInquiry.value = false
   }
 }
-
-const paymentMethods = [
-  { code: 'QRIS', label: 'QRIS (Semua E-Wallet & Bank)', icon: 'i-lucide-qr-code' },
-  { code: 'BCA_VA', label: 'BCA Virtual Account', icon: 'i-lucide-landmark' },
-  { code: 'BNI_VA', label: 'BNI Virtual Account', icon: 'i-lucide-landmark' },
-  { code: 'BRI_VA', label: 'BRI Virtual Account', icon: 'i-lucide-landmark' },
-  { code: 'GOPAY', label: 'GoPay', icon: 'i-lucide-wallet' },
-  { code: 'SHOPEEPAY', label: 'ShopeePay', icon: 'i-lucide-wallet' }
-]
 
 function getCategoryIcon(name: string): string {
   const key = name.toUpperCase()
@@ -180,9 +179,10 @@ async function submitOrder() {
         customerNo: customerNo.value.trim(),
         customerEmail: customerEmail.value.trim(),
         customerPhone: customerPhone.value.trim() || null,
-        paymentMethod: paymentMethod.value
+        paymentMethod: 'WALLET'
       }
     })
+    await refreshProfile()
     await navigateTo(`/orders/${order.orderCode}`)
   } catch (err: unknown) {
     const fetchErr = err as { data?: { detail?: string, title?: string } }
@@ -564,27 +564,63 @@ async function submitOrder() {
               >
             </div>
 
-            <div>
-              <span class="block text-sm font-medium mb-2">Metode Pembayaran (Midtrans)</span>
-              <div class="grid grid-cols-2 gap-2">
-                <button
-                  v-for="pm in paymentMethods"
-                  :key="pm.code"
-                  type="button"
-                  class="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium text-left cursor-pointer transition-colors"
-                  :class="paymentMethod === pm.code
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-default hover:border-primary/40'"
-                  @click="paymentMethod = pm.code"
-                >
-                  <UIcon
-                    :name="pm.icon"
-                    class="size-4 shrink-0"
-                  />
-                  <span class="truncate">{{ pm.label }}</span>
-                </button>
+            <!-- Saldo Akun Payment Box -->
+            <ClientOnly>
+              <div class="rounded-lg border border-default bg-elevated/60 p-3.5 space-y-2 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-medium flex items-center gap-1.5">
+                    <UIcon
+                      name="i-lucide-wallet"
+                      class="size-4 text-primary"
+                    />
+                    <span>Pembayaran via Saldo Akun</span>
+                  </span>
+                  <UButton
+                    to="/wallet"
+                    size="xs"
+                    variant="link"
+                    color="primary"
+                  >
+                    Top-Up Saldo
+                  </UButton>
+                </div>
+
+                <template v-if="!isAuthenticated">
+                  <p class="text-muted">
+                    Silakan masuk terlebih dahulu untuk membayar menggunakan Saldo Akun.
+                  </p>
+                  <UButton
+                    to="/auth"
+                    size="xs"
+                    color="primary"
+                    block
+                  >
+                    Masuk / Daftar
+                  </UButton>
+                </template>
+
+                <template v-else>
+                  <div class="flex items-center justify-between">
+                    <span class="text-muted">Saldo Anda</span>
+                    <span class="font-bold text-sm">{{ formatRupiah(userBalance) }}</span>
+                  </div>
+                  <div
+                    v-if="selectedProduct && !hasEnoughBalance"
+                    class="rounded-md bg-error/10 text-error p-2 flex items-center justify-between gap-2"
+                  >
+                    <span>Saldo kurang {{ formatRupiah(orderAmount - userBalance) }}</span>
+                    <UButton
+                      to="/wallet"
+                      size="xs"
+                      color="error"
+                      variant="solid"
+                    >
+                      Top-Up
+                    </UButton>
+                  </div>
+                </template>
               </div>
-            </div>
+            </ClientOnly>
 
             <UAlert
               v-if="submitError"
@@ -600,10 +636,10 @@ async function submitOrder() {
               block
               size="lg"
               :loading="submitting"
-              :disabled="!selectedProduct"
+              :disabled="!selectedProduct || !hasEnoughBalance"
               icon="i-lucide-shopping-cart"
             >
-              Bayar Sekarang {{ selectedProduct ? `(${formatRupiah(selectedProduct.sellingPrice)})` : '' }}
+              Bayar Pakai Saldo {{ selectedProduct ? `(${formatRupiah(orderAmount)})` : '' }}
             </UButton>
           </form>
         </UCard>

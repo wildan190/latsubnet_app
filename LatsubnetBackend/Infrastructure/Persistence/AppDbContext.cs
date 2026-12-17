@@ -9,6 +9,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<TransactionLog> TransactionLogs => Set<TransactionLog>();
+    public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,6 +25,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(u => u.PasswordHash).HasMaxLength(255).IsRequired();
             entity.Property(u => u.PhoneNumber).HasMaxLength(30);
             entity.Property(u => u.Role).HasMaxLength(20).IsRequired();
+            entity.Property(u => u.Balance).HasPrecision(18, 2);
         });
 
         modelBuilder.Entity<Product>(entity =>
@@ -96,6 +98,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasOne(l => l.Order)
                 .WithMany(o => o.TransactionLogs)
                 .HasForeignKey(l => l.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WalletTransaction>(entity =>
+        {
+            entity.ToTable("wallet_transactions");
+            entity.HasKey(w => w.Id);
+            entity.HasIndex(w => w.ReferenceCode);
+            entity.HasIndex(w => w.UserId);
+            entity.HasIndex(w => w.CreatedAt);
+            entity.Property(w => w.Type).HasMaxLength(20).IsRequired();
+            entity.Property(w => w.Amount).HasPrecision(18, 2);
+            entity.Property(w => w.BalanceAfter).HasPrecision(18, 2);
+            entity.Property(w => w.ReferenceCode).HasMaxLength(64).IsRequired();
+            entity.Property(w => w.Status).HasMaxLength(30).IsRequired();
+            entity.Property(w => w.PaymentMethod).HasMaxLength(50);
+            entity.Property(w => w.MidtransSnapToken).HasMaxLength(255);
+            entity.Property(w => w.MidtransRedirectUrl).HasMaxLength(500);
+            entity.Property(w => w.Description).HasMaxLength(500).IsRequired();
+
+            entity.HasOne(w => w.User)
+                .WithMany(u => u.WalletTransactions)
+                .HasForeignKey(w => w.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

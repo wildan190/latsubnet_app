@@ -4,6 +4,7 @@ export interface UserDto {
   email: string
   phoneNumber?: string | null
   role: 'Admin' | 'Buyer' | string
+  balance: number
   isActive: boolean
   createdAt: string
 }
@@ -61,6 +62,23 @@ export function useAuth() {
     return token.value ? { Authorization: `Bearer ${token.value}` } : {}
   }
 
+  async function refreshProfile() {
+    if (!token.value) return
+    try {
+      const config = useRuntimeConfig()
+      const fresh = await $fetch<UserDto>('/auth/me', {
+        baseURL: config.public.apiBase,
+        headers: authHeaders()
+      })
+      user.value = fresh
+      if (import.meta.client) {
+        localStorage.setItem(USER_KEY, JSON.stringify(fresh))
+      }
+    } catch {
+      // ignore transient error
+    }
+  }
+
   return {
     token,
     user,
@@ -68,6 +86,7 @@ export function useAuth() {
     isAdmin,
     setSession,
     logout,
-    authHeaders
+    authHeaders,
+    refreshProfile
   }
 }

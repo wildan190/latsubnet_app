@@ -13,7 +13,6 @@ public record CheckOrderStatusCommand(string OrderCode) : IRequest<OrderDto>;
 public class CheckOrderStatusCommandHandler(
     AppDbContext db,
     IDigiflazzService digiflazzService,
-    IMidtransService midtransService,
     IRedisCacheService cache,
     IMapper mapper) : IRequestHandler<CheckOrderStatusCommand, OrderDto>
 {
@@ -71,7 +70,7 @@ public class CheckOrderStatusCommandHandler(
         if (order.DigiflazzStatus == "Failed" && !wasAlreadyFailed)
         {
             await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
-                db, midtransService, cache, order,
+                db, cache, order,
                 $"Transaksi Digiflazz gagal: {res.Message}", restoreStock: true, cancellationToken);
         }
 

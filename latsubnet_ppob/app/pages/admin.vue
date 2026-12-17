@@ -184,7 +184,7 @@ const paidOrders = computed(() => orders.value.filter(o => o.paymentStatus === '
 const totalRevenue = computed(() => paidOrders.value.reduce((sum, o) => sum + o.amount, 0))
 const totalProfit = computed(() =>
   orders.value
-    .filter(o => o.digiflazzStatus === 'Success')
+    .filter(o => o.paymentStatus === 'Paid' && o.digiflazzStatus === 'Success')
     .reduce((sum, o) => sum + Math.max(0, o.amount - o.basePrice), 0)
 )
 const activeProductsCount = computed(() => products.value.filter(p => p.isActive).length)
@@ -295,6 +295,30 @@ const paginatedAdminProducts = computed(() => {
   const start = (adminProductPage.value - 1) * adminPageSize
   return filteredAdminProducts.value.slice(start, start + adminPageSize)
 })
+
+const bulkMarginLoading = ref(false)
+
+async function applyBulkMargin() {
+  bulkMarginLoading.value = true
+  syncResultMsg.value = ''
+  syncErrorMsg.value = ''
+  try {
+    const res = await apiFetch<{ updatedCount: number }>('/products/apply-margin', {
+      method: 'POST',
+      body: {
+        markupAmount: Math.max(0, syncMarkup.value || 0),
+        category: adminProductCategory.value === 'Semua' ? null : adminProductCategory.value
+      }
+    })
+    syncResultMsg.value = `Margin +${formatRupiah(syncMarkup.value || 0)} diterapkan ke ${res.updatedCount} produk.`
+    await loadAll()
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { detail?: string, title?: string } }
+    syncErrorMsg.value = fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal menerapkan margin.'
+  } finally {
+    bulkMarginLoading.value = false
+  }
+}
 
 watch([adminProductSearch, adminProductCategory], () => {
   adminProductPage.value = 1
@@ -706,6 +730,15 @@ watch([adminProductSearch, adminProductCategory], () => {
                   {{ cat }}
                 </option>
               </select>
+              <UButton
+                size="xs"
+                variant="outline"
+                color="primary"
+                :loading="bulkMarginLoading"
+                @click="applyBulkMargin"
+              >
+                Terapkan Margin +{{ formatRupiah(syncMarkup || 0) }} ({{ adminProductCategory }})
+              </UButton>
             </div>
             <span class="text-xs text-muted">
               {{ filteredAdminProducts.length }} produk ditemukan
@@ -735,6 +768,9 @@ watch([adminProductSearch, adminProductCategory], () => {
                   </th>
                   <th class="py-2 px-3">
                     Harga Jual
+                  </th>
+                  <th class="py-2 px-3">
+                    Margin
                   </th>
                   <th class="py-2 px-3">
                     Stok Digiflazz
@@ -782,6 +818,12 @@ watch([adminProductSearch, adminProductCategory], () => {
                     class="py-2 px-3 font-semibold text-primary"
                   >
                     {{ formatRupiah(p.sellingPrice) }}
+                  </td>
+                  <td
+                    data-label="Margin"
+                    class="py-2 px-3 text-xs font-medium text-success"
+                  >
+                    +{{ formatRupiah(p.sellingPrice - p.basePrice) }}
                   </td>
                   <td
                     data-label="Stok Digiflazz"
@@ -1201,6 +1243,15 @@ watch([adminProductSearch, adminProductCategory], () => {
                   class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
                 >
               </div>
+            </div>
+            <div class="rounded-md bg-elevated px-3 py-2 text-xs flex items-center justify-between">
+              <span class="text-muted">Estimasi Margin / Profit per Transaksi:</span>
+              <span
+                class="font-bold"
+                :class="form.sellingPrice >= form.basePrice ? 'text-success' : 'text-error'"
+              >
+                {{ formatRupiah(form.sellingPrice - form.basePrice) }}
+              </span>
             </div>
             <div class="flex items-center gap-2">
               <input

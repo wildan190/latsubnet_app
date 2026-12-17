@@ -57,4 +57,15 @@ public class ProductsController(IMediator mediator) : ControllerBase
         var result = await mediator.Send(new SyncDigiflazzProductsCommand(markup), ct);
         return Ok(result);
     }
+
+    public record ApplyMarginRequest(decimal MarkupAmount, string? Category = null);
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("apply-margin")]
+    [ProducesResponseType<object>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ApplyMargin([FromBody] ApplyMarginRequest request, CancellationToken ct)
+    {
+        var updatedCount = await mediator.Send(new ApplyMarginCommand(request.MarkupAmount, request.Category), ct);
+        return Ok(new { updatedCount });
+    }
 }

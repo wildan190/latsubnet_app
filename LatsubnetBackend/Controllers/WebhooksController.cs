@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LatsubnetBackend.Application.DTOs;
 using LatsubnetBackend.Application.Features.Orders;
+using LatsubnetBackend.Application.Features.Wallet;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -67,6 +68,19 @@ public class WebhooksController(IMediator mediator, IConfiguration configuration
             return BadRequest("Payload Midtrans tidak valid.");
         }
 
+        if (payload.order_id.StartsWith("TOPUP-", StringComparison.OrdinalIgnoreCase))
+        {
+            var topupResult = await mediator.Send(new ProcessTopUpNotificationCommand(
+                payload.order_id,
+                payload.transaction_status,
+                payload.status_code,
+                payload.gross_amount,
+                payload.signature_key,
+                payload.fraud_status), ct);
+
+            return Ok(topupResult);
+        }
+
         var result = await mediator.Send(new ProcessMidtransNotificationCommand(
             payload.order_id,
             payload.transaction_status,
@@ -112,9 +126,21 @@ public class WebhooksController(IMediator mediator, IConfiguration configuration
     /// Dummy payment simulator for testing without real funds (only active when UseSandboxSimulator=true).
     /// </summary>
     [HttpPost("simulate/midtrans")]
-    [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<OrderDto>> SimulateMidtrans([FromBody] SimulatePaymentRequest request, CancellationToken ct)
+    public async Task<IActionResult> SimulateMidtrans([FromBody] SimulatePaymentRequest request, CancellationToken ct)
     {
+        if (request.OrderCode.StartsWith("TOPUP-", StringComparison.OrdinalIgnoreCase))
+        {
+            var topupResult = await mediator.Send(new ProcessTopUpNotificationCommand(
+                request.OrderCode,
+                request.Status,
+                "200",
+                "0",
+                "SIMULATOR",
+                "accept"), ct);
+
+            return Ok(topupResult);
+        }
+
         var order = await mediator.Send(new GetOrderByCodeQuery(request.OrderCode), ct);
         if (order is null) return NotFound("Order tidak ditemukan.");
 

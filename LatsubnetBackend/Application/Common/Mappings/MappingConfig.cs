@@ -17,5 +17,7 @@ public class MappingConfig : IRegister
             .Map(dest => dest.Logs, src => src.TransactionLogs.OrderByDescending(l => l.CreatedAt));
 
         config.NewConfig<TransactionLog, TransactionLogDto>();
+
+        config.NewConfig<WalletTransaction, WalletTransactionDto>();
     }
 }

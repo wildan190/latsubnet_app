@@ -196,8 +196,8 @@ async function checkDigiflazzStatus() {
           color="info"
           variant="subtle"
           icon="i-lucide-shield-check"
-          title="Dana Anda Aman — Otomatis Dikembalikan"
-          :description="`Karena transaksi gagal diproses oleh provider, dana sebesar ${formatRupiah(order.amount)} telah di-refund.`"
+          title="Dana Anda Aman — Otomatis Dikembalikan ke Saldo Akun"
+          :description="`Karena transaksi gagal diproses oleh provider, dana sebesar ${formatRupiah(order.amount)} telah dikembalikan ke Saldo Akun Anda dan dapat langsung digunakan kembali.`"
         />
 
         <UAlert

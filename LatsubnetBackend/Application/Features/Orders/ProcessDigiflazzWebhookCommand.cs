@@ -19,7 +19,6 @@ public record ProcessDigiflazzWebhookCommand(
 public class ProcessDigiflazzWebhookCommandHandler(
     AppDbContext db,
     IDigiflazzService digiflazzService,
-    IMidtransService midtransService,
     IRedisCacheService cache,
     IMapper mapper) : IRequestHandler<ProcessDigiflazzWebhookCommand, OrderDto>
 {
@@ -68,7 +67,7 @@ public class ProcessDigiflazzWebhookCommandHandler(
         if (mappedStatus == "Failed" && !wasAlreadyFailed)
         {
             await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
-                db, midtransService, cache, order,
+                db, cache, order,
                 $"Webhook Digiflazz gagal: {request.Message}", restoreStock: true, cancellationToken);
         }
 

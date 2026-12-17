@@ -64,6 +64,25 @@ export interface WebhookConfigDto {
   digiflazzUseSandboxSimulator: boolean
 }
 
+export interface WalletTransactionDto {
+  id: string
+  type: 'TopUp' | 'Debit' | 'Refund' | string
+  amount: number
+  balanceAfter: number
+  referenceCode: string
+  status: string
+  paymentMethod?: string | null
+  midtransSnapToken?: string | null
+  midtransRedirectUrl?: string | null
+  description: string
+  createdAt: string
+}
+
+export interface WalletSummaryDto {
+  balance: number
+  transactions: WalletTransactionDto[]
+}
+
 export function formatRupiah(value: number): string {
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',

@@ -102,7 +102,7 @@ public class ProcessMidtransNotificationCommandHandler(
                 order.UpdatedAt = DateTime.UtcNow;
 
                 await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
-                    db, midtransService, cache, order,
+                    db, cache, order,
                     order.DigiflazzMessage, restoreStock: false, cancellationToken);
 
                 await db.SaveChangesAsync(cancellationToken);
@@ -119,7 +119,12 @@ public class ProcessMidtransNotificationCommandHandler(
 
             var digiResult = isPostpaid
                 ? await digiflazzService.PayPostpaidAsync(order.BuyerSkuCode, order.CustomerNo, refId, cancellationToken)
-                : await digiflazzService.CreateTransactionAsync(order.BuyerSkuCode, order.CustomerNo, refId, maxPrice: order.BasePrice, cancellationToken: cancellationToken);
+                : await digiflazzService.CreateTransactionAsync(order.BuyerSkuCode, order.CustomerNo, refId, maxPrice: order.Amount, cancellationToken: cancellationToken);
+
+            if (digiResult.Price.HasValue && digiResult.Price.Value > 0)
+            {
+                order.BasePrice = digiResult.Price.Value;
+            }
 
             order.DigiflazzStatus = MapDigiflazzStatus(digiResult.Status);
             order.DigiflazzSn = digiResult.Sn;
@@ -151,7 +156,7 @@ public class ProcessMidtransNotificationCommandHandler(
             if (order.DigiflazzStatus == "Failed")
             {
                 await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
-                    db, midtransService, cache, order,
+                    db, cache, order,
                     $"Top-up Digiflazz gagal: {digiResult.Message}", restoreStock: false, cancellationToken);
             }
         }

@@ -1,7 +1,21 @@
 <script setup lang="ts">
-const { user, isAuthenticated, isAdmin, logout } = useAuth()
+const { user, isAuthenticated, isAdmin, logout, refreshProfile } = useAuth()
 const config = useRuntimeConfig()
 const scalarUrl = computed(() => config.public.apiBase.replace(/\/api\/?$/, '') + '/scalar/v1')
+
+function formatSaldo(val: number | undefined): string {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0
+  }).format(val ?? 0)
+}
+
+onMounted(() => {
+  if (isAuthenticated.value) {
+    refreshProfile()
+  }
+})
 
 useHead({
   meta: [
@@ -63,6 +77,16 @@ function handleLogout() {
           </UButton>
           <ClientOnly>
             <UButton
+              v-if="isAuthenticated"
+              to="/wallet"
+              variant="ghost"
+              color="neutral"
+              size="sm"
+              icon="i-lucide-wallet"
+            >
+              Top-Up Saldo
+            </UButton>
+            <UButton
               v-if="isAdmin"
               to="/admin"
               variant="ghost"
@@ -95,12 +119,21 @@ function handleLogout() {
             <USkeleton class="h-8 w-20 rounded-md" />
           </template>
           <template v-if="isAuthenticated">
-            <UBadge
+            <UButton
+              to="/wallet"
               color="primary"
               variant="subtle"
-              class="hidden sm:inline-flex"
+              size="sm"
+              icon="i-lucide-wallet"
             >
-              {{ user?.fullName }} ({{ user?.role }})
+              {{ formatSaldo(user?.balance) }}
+            </UButton>
+            <UBadge
+              color="neutral"
+              variant="subtle"
+              class="hidden md:inline-flex"
+            >
+              {{ user?.fullName }}
             </UBadge>
             <UButton
               variant="outline"
