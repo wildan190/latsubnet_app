@@ -224,7 +224,7 @@ async function checkDigiflazzStatus() {
             </UButton>
 
             <UButton
-              v-if="order.paymentStatus === 'Pending'"
+              v-if="order.paymentStatus === 'Pending' && webhookConfig?.midtransUseSandboxSimulator"
               color="success"
               icon="i-lucide-check-circle"
               :loading="simLoading"
@@ -244,7 +244,7 @@ async function checkDigiflazzStatus() {
               Cek Status ke Digiflazz
             </UButton>
 
-            <template v-if="order.paymentStatus === 'Paid' && order.digiflazzStatus === 'Processing'">
+            <template v-if="order.paymentStatus === 'Paid' && order.digiflazzStatus === 'Processing' && webhookConfig?.digiflazzUseSandboxSimulator">
               <UButton
                 color="success"
                 variant="outline"

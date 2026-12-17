@@ -77,6 +77,9 @@ async function createTopUp() {
       }
     })
     activeTopup.value = res
+    if (res.midtransRedirectUrl && !webhookConfig.value?.midtransUseSandboxSimulator && import.meta.client) {
+      window.open(res.midtransRedirectUrl, '_blank', 'noopener,noreferrer')
+    }
     await loadWallet()
   } catch (err: unknown) {
     const fetchErr = err as { data?: { detail?: string, title?: string } }
@@ -290,6 +293,17 @@ async function simulateTopUpSuccess(refCode: string) {
               {{ tx.amount >= 0 ? '+' : '' }}{{ formatRupiah(tx.amount) }}
             </span>
             <UButton
+              v-if="tx.type === 'TopUp' && tx.status === 'Pending' && tx.midtransRedirectUrl && !webhookConfig?.midtransUseSandboxSimulator"
+              :to="tx.midtransRedirectUrl"
+              target="_blank"
+              size="xs"
+              color="primary"
+              variant="outline"
+              icon="i-lucide-external-link"
+            >
+              Bayar
+            </UButton>
+            <UButton
               v-if="tx.type === 'TopUp' && tx.status === 'Pending' && webhookConfig?.midtransUseSandboxSimulator"
               size="xs"
               color="success"
@@ -297,7 +311,7 @@ async function simulateTopUpSuccess(refCode: string) {
               :loading="simLoading"
               @click="simulateTopUpSuccess(tx.referenceCode)"
             >
-              Bayar
+              Simulasi Bayar
             </UButton>
           </div>
         </div>
