@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ProductDto } from '~/composables/useApi'
-import { formatRupiah } from '~/composables/useApi'
+import { formatRupiah, getCategoryIcon } from '~/composables/useApi'
 
 interface DigiflazzCatalogItem {
   buyerSkuCode: string
@@ -35,10 +35,22 @@ const page = ref(1)
 const pageSize = 15
 const bulkMarginLoading = ref(false)
 
+const showAllCategories = ref(false)
+
 const categories = computed(() => {
-  const cats = Array.from(new Set(props.products.map(p => p.category))).sort()
-  return ['Semua', ...cats]
+  const counts = new Map<string, number>()
+  for (const p of props.products) {
+    counts.set(p.category, (counts.get(p.category) ?? 0) + 1)
+  }
+  const sorted = Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, count]) => ({ name, count }))
+  return [{ name: 'Semua', count: props.products.length }, ...sorted]
 })
+
+const visibleCategories = computed(() =>
+  showAllCategories.value ? categories.value : categories.value.slice(0, 11)
+)
 
 const filteredProducts = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -263,13 +275,6 @@ defineExpose({ openCreateModal })
           class="w-56"
         />
         <USelect
-          v-model="categoryFilter"
-          :items="categories"
-          size="sm"
-          class="w-44"
-          aria-label="Filter Kategori Produk"
-        />
-        <USelect
           v-model="statusFilter"
           :items="['Semua', 'Aktif', 'Gangguan']"
           size="sm"
@@ -298,6 +303,58 @@ defineExpose({ openCreateModal })
       <span class="text-xs text-muted">
         {{ filteredProducts.length }} produk ditemukan
       </span>
+    </div>
+
+    <!-- Category Icon Menu Grid (sama seperti Buyer View) -->
+    <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 mb-4">
+      <button
+        v-for="cat in visibleCategories"
+        :key="cat.name"
+        type="button"
+        class="group flex flex-col items-center justify-center gap-1.5 rounded-xl border p-2.5 text-center transition-all cursor-pointer focus-visible:outline-3 outline-primary/40"
+        :class="categoryFilter === cat.name
+          ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary shadow-sm'
+          : 'border-default bg-default hover:border-primary/50 hover:bg-elevated/60'"
+        @click="categoryFilter = cat.name"
+      >
+        <div
+          class="size-8 rounded-lg flex items-center justify-center transition-colors"
+          :class="categoryFilter === cat.name
+            ? 'bg-primary text-inverted'
+            : 'bg-elevated text-primary group-hover:bg-primary/15'"
+        >
+          <UIcon
+            :name="getCategoryIcon(cat.name)"
+            class="size-4"
+          />
+        </div>
+        <span class="text-xs font-semibold leading-tight line-clamp-1 w-full">
+          {{ cat.name }}
+        </span>
+        <span class="text-[10px] text-muted leading-none">
+          {{ cat.count }} item
+        </span>
+      </button>
+
+      <button
+        v-if="categories.length > 11"
+        type="button"
+        class="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-default bg-elevated/40 p-2.5 text-center transition-colors hover:border-primary/50 cursor-pointer"
+        @click="showAllCategories = !showAllCategories"
+      >
+        <div class="size-8 rounded-lg bg-default flex items-center justify-center text-primary">
+          <UIcon
+            :name="showAllCategories ? 'i-lucide-chevron-up' : 'i-lucide-grid-2x2-plus'"
+            class="size-4"
+          />
+        </div>
+        <span class="text-xs font-semibold leading-tight">
+          {{ showAllCategories ? 'Ringkas' : 'Lainnya' }}
+        </span>
+        <span class="text-[10px] text-muted leading-none">
+          {{ showAllCategories ? 'Tutup' : `+${categories.length - 11} menu` }}
+        </span>
+      </button>
     </div>
 
     <div

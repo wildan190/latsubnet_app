@@ -92,6 +92,20 @@ export function formatRupiah(value: number): string {
   }).format(value)
 }
 
+export function getCategoryIcon(name: string): string {
+  const key = name.toUpperCase()
+  if (key === 'SEMUA') return 'i-lucide-layout-grid'
+  if (key.includes('PLN') || key.includes('LISTRIK')) return 'i-lucide-zap'
+  if (key.includes('PDAM') || key.includes('AIR')) return 'i-lucide-droplets'
+  if (key.includes('BPJS')) return 'i-lucide-heart-pulse'
+  if (key.includes('INTERNET') || key.includes('WIFI') || key.includes('DATA')) return 'i-lucide-wifi'
+  if (key.includes('TV')) return 'i-lucide-tv'
+  if (key.includes('TELKOMSEL') || key.includes('XL') || key.includes('INDOSAT') || key.includes('AXIS') || key.includes('TRI') || key.includes('SMARTFREN') || key.includes('BY.U') || key.includes('PULSA')) return 'i-lucide-smartphone'
+  if (key.includes('DANA') || key.includes('OVO') || key.includes('GOPAY') || key.includes('SHOPEE') || key.includes('LINKAJA') || key.includes('MONEY') || key.includes('WALLET')) return 'i-lucide-wallet'
+  if (key.includes('GAME') || key.includes('MOBILE LEGENDS') || key.includes('FREE FIRE') || key.includes('VALORANT') || key.includes('PUBG') || key.includes('GENSHIN') || key.includes('STEAM') || key.includes('ROBLOX') || key.includes('HONOR')) return 'i-lucide-gamepad-2'
+  return 'i-lucide-tag'
+}
+
 export function useApi() {
   const config = useRuntimeConfig()
   const { authHeaders } = useAuth()
