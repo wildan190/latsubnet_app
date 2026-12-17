@@ -61,15 +61,17 @@ function handleLogout() {
           >
             Cek Pesanan
           </UButton>
-          <UButton
-            v-if="isAdmin"
-            to="/admin"
-            variant="ghost"
-            color="primary"
-            size="sm"
-          >
-            Admin Panel
-          </UButton>
+          <ClientOnly>
+            <UButton
+              v-if="isAdmin"
+              to="/admin"
+              variant="ghost"
+              color="primary"
+              size="sm"
+            >
+              Admin Panel
+            </UButton>
+          </ClientOnly>
         </nav>
       </template>
 
@@ -88,33 +90,38 @@ function handleLogout() {
 
         <UColorModeButton />
 
-        <template v-if="isAuthenticated">
-          <UBadge
-            color="primary"
-            variant="subtle"
-            class="hidden sm:inline-flex"
-          >
-            {{ user?.fullName }} ({{ user?.role }})
-          </UBadge>
+        <ClientOnly>
+          <template #fallback>
+            <USkeleton class="h-8 w-20 rounded-md" />
+          </template>
+          <template v-if="isAuthenticated">
+            <UBadge
+              color="primary"
+              variant="subtle"
+              class="hidden sm:inline-flex"
+            >
+              {{ user?.fullName }} ({{ user?.role }})
+            </UBadge>
+            <UButton
+              variant="outline"
+              color="neutral"
+              size="sm"
+              icon="i-lucide-log-out"
+              @click="handleLogout"
+            >
+              Keluar
+            </UButton>
+          </template>
           <UButton
-            variant="outline"
-            color="neutral"
+            v-else
+            to="/auth"
+            color="primary"
             size="sm"
-            icon="i-lucide-log-out"
-            @click="handleLogout"
+            icon="i-lucide-log-in"
           >
-            Keluar
+            Masuk
           </UButton>
-        </template>
-        <UButton
-          v-else
-          to="/auth"
-          color="primary"
-          size="sm"
-          icon="i-lucide-log-in"
-        >
-          Masuk
-        </UButton>
+        </ClientOnly>
       </template>
     </UHeader>
 

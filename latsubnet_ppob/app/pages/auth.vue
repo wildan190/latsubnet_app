@@ -44,17 +44,6 @@ async function handleSubmit() {
     loading.value = false
   }
 }
-
-function fillDemo(role: 'Admin' | 'Buyer') {
-  mode.value = 'login'
-  if (role === 'Admin') {
-    email.value = 'admin@latsubnet.id'
-    password.value = 'Admin123!'
-  } else {
-    email.value = 'buyer@latsubnet.id'
-    password.value = 'Buyer123!'
-  }
-}
 </script>
 
 <template>
@@ -128,7 +117,7 @@ function fillDemo(role: 'Admin' | 'Buyer') {
             spellcheck="false"
             enterkeyhint="next"
             aria-describedby="auth-email-hint"
-            placeholder="buyer@latsubnet.id"
+            placeholder="nama@domain.com"
             class="ppob-input w-full rounded-md border border-default bg-default px-3 py-2 text-sm"
           >
           <div class="ppob-error-msg">
@@ -206,32 +195,6 @@ function fillDemo(role: 'Admin' | 'Buyer') {
           {{ mode === 'login' ? 'Masuk' : 'Buat Akun' }}
         </UButton>
       </form>
-
-      <template #footer>
-        <div class="space-y-2">
-          <div class="text-xs text-muted">
-            Akun Demo (Seeder):
-          </div>
-          <div class="flex gap-2">
-            <UButton
-              size="xs"
-              variant="outline"
-              color="neutral"
-              @click="fillDemo('Buyer')"
-            >
-              Isi Akun Buyer
-            </UButton>
-            <UButton
-              size="xs"
-              variant="outline"
-              color="primary"
-              @click="fillDemo('Admin')"
-            >
-              Isi Akun Admin
-            </UButton>
-          </div>
-        </div>
-      </template>
     </UCard>
   </UContainer>
 </template>

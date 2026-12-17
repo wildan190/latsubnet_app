@@ -260,6 +260,37 @@ const topCategories = computed(() => {
   const max = Math.max(1, ...list.map(x => x.count))
   return list.map(x => ({ ...x, pct: Math.round((x.count / max) * 100) }))
 })
+
+// Admin Products Search & Pagination
+const adminProductSearch = ref('')
+const adminProductCategory = ref('Semua')
+const adminProductPage = ref(1)
+const adminPageSize = 15
+
+const adminProductCategories = computed(() => {
+  const cats = Array.from(new Set(products.value.map(p => p.category))).sort()
+  return ['Semua', ...cats]
+})
+
+const filteredAdminProducts = computed(() => {
+  const q = adminProductSearch.value.trim().toLowerCase()
+  return products.value.filter((p) => {
+    const matchCat = adminProductCategory.value === 'Semua' || p.category === adminProductCategory.value
+    const matchQ = !q || p.name.toLowerCase().includes(q) || p.buyerSkuCode.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)
+    return matchCat && matchQ
+  })
+})
+
+const adminTotalPages = computed(() => Math.max(1, Math.ceil(filteredAdminProducts.value.length / adminPageSize)))
+
+const paginatedAdminProducts = computed(() => {
+  const start = (adminProductPage.value - 1) * adminPageSize
+  return filteredAdminProducts.value.slice(start, start + adminPageSize)
+})
+
+watch([adminProductSearch, adminProductCategory], () => {
+  adminProductPage.value = 1
+})
 </script>
 
 <template>
@@ -645,6 +676,34 @@ const topCategories = computed(() => {
 
         <!-- Products Table -->
         <UCard v-if="activeTab === 'products'">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <UInput
+                v-model="adminProductSearch"
+                icon="i-lucide-search"
+                placeholder="Cari SKU atau nama produk..."
+                size="sm"
+                class="w-60"
+              />
+              <select
+                v-model="adminProductCategory"
+                aria-label="Filter Kategori Produk"
+                class="rounded-md border border-default bg-default px-2.5 py-1.5 text-xs"
+              >
+                <option
+                  v-for="cat in adminProductCategories"
+                  :key="cat"
+                  :value="cat"
+                >
+                  {{ cat }}
+                </option>
+              </select>
+            </div>
+            <span class="text-xs text-muted">
+              {{ filteredAdminProducts.length }} produk ditemukan
+            </span>
+          </div>
+
           <div
             tabindex="0"
             role="region"
@@ -682,7 +741,7 @@ const topCategories = computed(() => {
               </thead>
               <tbody>
                 <tr
-                  v-for="p in products"
+                  v-for="p in paginatedAdminProducts"
                   :key="p.id"
                   class="border-b border-default/60"
                 >
@@ -763,6 +822,37 @@ const topCategories = computed(() => {
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <div
+            v-if="adminTotalPages > 1"
+            class="flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-default text-xs"
+          >
+            <span class="text-muted">
+              Halaman {{ adminProductPage }} dari {{ adminTotalPages }} ({{ filteredAdminProducts.length }} produk)
+            </span>
+            <div class="flex items-center gap-1.5">
+              <UButton
+                size="xs"
+                variant="outline"
+                color="neutral"
+                icon="i-lucide-chevron-left"
+                :disabled="adminProductPage <= 1"
+                @click="adminProductPage--"
+              >
+                Prev
+              </UButton>
+              <UButton
+                size="xs"
+                variant="outline"
+                color="neutral"
+                trailing-icon="i-lucide-chevron-right"
+                :disabled="adminProductPage >= adminTotalPages"
+                @click="adminProductPage++"
+              >
+                Next
+              </UButton>
+            </div>
           </div>
         </UCard>
 
@@ -870,6 +960,37 @@ const topCategories = computed(() => {
               </tbody>
             </table>
           </div>
+
+          <div
+            v-if="adminTotalPages > 1"
+            class="flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-default text-xs"
+          >
+            <span class="text-muted">
+              Halaman {{ adminProductPage }} dari {{ adminTotalPages }} ({{ filteredAdminProducts.length }} produk)
+            </span>
+            <div class="flex items-center gap-1.5">
+              <UButton
+                size="xs"
+                variant="outline"
+                color="neutral"
+                icon="i-lucide-chevron-left"
+                :disabled="adminProductPage <= 1"
+                @click="adminProductPage--"
+              >
+                Prev
+              </UButton>
+              <UButton
+                size="xs"
+                variant="outline"
+                color="neutral"
+                trailing-icon="i-lucide-chevron-right"
+                :disabled="adminProductPage >= adminTotalPages"
+                @click="adminProductPage++"
+              >
+                Next
+              </UButton>
+            </div>
+          </div>
         </UCard>
 
         <!-- Logs Table -->
@@ -944,6 +1065,37 @@ const topCategories = computed(() => {
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <div
+            v-if="adminTotalPages > 1"
+            class="flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-default text-xs"
+          >
+            <span class="text-muted">
+              Halaman {{ adminProductPage }} dari {{ adminTotalPages }} ({{ filteredAdminProducts.length }} produk)
+            </span>
+            <div class="flex items-center gap-1.5">
+              <UButton
+                size="xs"
+                variant="outline"
+                color="neutral"
+                icon="i-lucide-chevron-left"
+                :disabled="adminProductPage <= 1"
+                @click="adminProductPage--"
+              >
+                Prev
+              </UButton>
+              <UButton
+                size="xs"
+                variant="outline"
+                color="neutral"
+                trailing-icon="i-lucide-chevron-right"
+                :disabled="adminProductPage >= adminTotalPages"
+                @click="adminProductPage++"
+              >
+                Next
+              </UButton>
+            </div>
           </div>
         </UCard>
 

@@ -71,18 +71,59 @@ const paymentMethods = [
 ]
 
 const categories = computed(() => {
-  const cats = Array.from(new Set(products.value.map(p => p.category)))
-  return ['Semua', ...cats]
+  const counts = new Map<string, number>()
+  for (const p of products.value) {
+    counts.set(p.category, (counts.get(p.category) ?? 0) + 1)
+  }
+  const sorted = Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, count]) => ({ name, count }))
+  return [{ name: 'Semua', count: products.value.length }, ...sorted]
 })
 
 const filteredProducts = computed(() => {
   return products.value.filter((p) => {
     const matchCat = selectedCategory.value === 'Semua' || p.category === selectedCategory.value
     const q = searchQuery.value.trim().toLowerCase()
-    const matchSearch = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || p.buyerSkuCode.toLowerCase().includes(q)
+    const matchSearch = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || p.buyerSkuCode.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q)
     return matchCat && matchSearch
   })
 })
+
+const pageSize = 12
+const currentPage = ref(1)
+const showAllCategories = ref(false)
+
+const visibleCategories = computed(() =>
+  showAllCategories.value ? categories.value : categories.value.slice(0, 10)
+)
+
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredProducts.value.length / pageSize)))
+
+const paginatedProducts = computed(() => {
+  const start = (currentPage.value - 1) * pageSize
+  return filteredProducts.value.slice(start, start + pageSize)
+})
+
+const visiblePageNumbers = computed(() => {
+  const total = totalPages.value
+  const cur = currentPage.value
+  const start = Math.max(1, cur - 2)
+  const end = Math.min(total, start + 4)
+  const adjustedStart = Math.max(1, end - 4)
+  const pages: number[] = []
+  for (let i = adjustedStart; i <= end; i++) pages.push(i)
+  return pages
+})
+
+watch([selectedCategory, searchQuery], () => {
+  currentPage.value = 1
+})
+
+function scrollToCheckout() {
+  if (!import.meta.client) return
+  document.getElementById('checkout-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 onMounted(async () => {
   if (user.value?.email) {
@@ -141,42 +182,38 @@ async function submitOrder() {
 <template>
   <UContainer class="py-8 space-y-8">
     <!-- Hero Banner -->
-    <section class="rounded-2xl border border-default bg-elevated/60 p-6 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div class="space-y-2 max-w-2xl">
+    <section class="rounded-2xl border border-default bg-elevated/60 p-6 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <div class="space-y-2.5 max-w-2xl">
         <UBadge
           color="primary"
           variant="subtle"
         >
-          Proses Otomatis 24/7 • Midtrans &amp; Digiflazz
+          Proses Otomatis 24/7 • Instant Delivery
         </UBadge>
         <h1 class="text-2xl md:text-3xl font-bold tracking-tight">
-          Top-Up Game, Pulsa &amp; Token PLN Instan
+          Top-Up Game, Pulsa &amp; Tagihan Digital Instan
         </h1>
         <p class="text-sm md:text-base text-muted">
-          Pilih kategori game atau produk digital, masukkan ID tujuan, bayar via QRIS/VA, dan sistem langsung meneruskan pesanan ke Digiflazz secara otomatis.
+          Pilih produk favorit Anda, masukkan ID tujuan, bayar dengan QRIS atau Virtual Account, dan pesanan langsung diproses otomatis.
         </p>
       </div>
 
-      <div
-        v-if="webhookConfig"
-        class="rounded-xl border border-default bg-default p-3.5 text-xs space-y-1 shrink-0 max-w-xs"
-      >
-        <div class="font-semibold flex items-center gap-1.5">
-          <UIcon
-            name="i-lucide-webhook"
-            class="size-4 text-primary"
-          />
-          <span>Embedded Payment Notification URL</span>
+      <div class="grid grid-cols-2 gap-3 shrink-0">
+        <div class="rounded-xl border border-default bg-default px-4 py-3 text-center">
+          <div class="text-lg font-bold text-primary">
+            {{ products.length }}
+          </div>
+          <div class="text-[11px] text-muted">
+            Produk Aktif
+          </div>
         </div>
-        <code class="block truncate text-[11px] text-muted">{{ webhookConfig.midtransPaymentNotificationUrl }}</code>
-        <div class="flex items-center gap-1.5 pt-1">
-          <UBadge
-            :color="webhookConfig.midtransUseSandboxSimulator ? 'warning' : 'success'"
-            variant="subtle"
-            size="xs"
-          >
-            {{ webhookConfig.midtransUseSandboxSimulator ? 'Mode Sandbox Simulator' : 'Mode Live' }}
-          </UBadge>
+        <div class="rounded-xl border border-default bg-default px-4 py-3 text-center">
+          <div class="text-lg font-bold text-primary">
+            1–5 dtk
+          </div>
+          <div class="text-[11px] text-muted">
+            Proses Otomatis
+          </div>
         </div>
       </div>
     </section>
@@ -206,16 +243,25 @@ async function submitOrder() {
         </div>
 
         <!-- Category Filter -->
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <UButton
-            v-for="cat in categories"
-            :key="cat"
+            v-for="cat in visibleCategories"
+            :key="cat.name"
             size="xs"
-            :variant="selectedCategory === cat ? 'solid' : 'outline'"
-            :color="selectedCategory === cat ? 'primary' : 'neutral'"
-            @click="selectedCategory = cat"
+            :variant="selectedCategory === cat.name ? 'solid' : 'outline'"
+            :color="selectedCategory === cat.name ? 'primary' : 'neutral'"
+            @click="selectedCategory = cat.name"
           >
-            {{ cat }}
+            {{ cat.name }} ({{ cat.count }})
+          </UButton>
+          <UButton
+            v-if="categories.length > 10"
+            size="xs"
+            variant="ghost"
+            color="primary"
+            @click="showAllCategories = !showAllCategories"
+          >
+            {{ showAllCategories ? 'Ringkas' : `+${categories.length - 10} Kategori` }}
           </UButton>
         </div>
 
@@ -239,61 +285,104 @@ async function submitOrder() {
 
         <div
           v-else
-          class="grid grid-cols-1 sm:grid-cols-2 gap-3"
+          class="space-y-4"
         >
-          <button
-            v-for="product in filteredProducts"
-            :key="product.id"
-            type="button"
-            :disabled="!product.unlimitedStock && product.stock <= 0"
-            class="text-left rounded-xl border p-4 transition-all focus-visible:outline-3 outline-primary/40"
-            :class="[
-              !product.unlimitedStock && product.stock <= 0
-                ? 'border-default bg-elevated opacity-55 cursor-not-allowed'
-                : selectedProduct?.id === product.id
-                  ? 'border-primary bg-primary/5 ring-1 ring-primary cursor-pointer'
-                  : 'border-default bg-default hover:border-primary/50 cursor-pointer'
-            ]"
-            @click="selectedProduct = product"
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              v-for="product in paginatedProducts"
+              :key="product.id"
+              type="button"
+              :disabled="!product.unlimitedStock && product.stock <= 0"
+              class="text-left rounded-xl border p-4 transition-all focus-visible:outline-3 outline-primary/40"
+              :class="[
+                !product.unlimitedStock && product.stock <= 0
+                  ? 'border-default bg-elevated opacity-55 cursor-not-allowed'
+                  : selectedProduct?.id === product.id
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary cursor-pointer'
+                    : 'border-default bg-default hover:border-primary/50 cursor-pointer'
+              ]"
+              @click="selectedProduct = product"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <span class="text-xs font-medium text-primary">{{ product.category }}</span>
+                <UBadge
+                  color="neutral"
+                  variant="subtle"
+                  size="xs"
+                >
+                  {{ product.buyerSkuCode }}
+                </UBadge>
+              </div>
+              <div class="font-semibold text-sm mt-1 line-clamp-2">
+                {{ product.name }}
+              </div>
+              <div class="mt-2.5 flex items-center justify-between">
+                <span class="text-base font-bold text-primary">
+                  {{ formatRupiah(product.sellingPrice) }}
+                </span>
+                <UBadge
+                  v-if="!product.unlimitedStock && product.stock <= 0"
+                  color="error"
+                  variant="subtle"
+                  size="xs"
+                >
+                  Stok Habis
+                </UBadge>
+                <span
+                  v-else
+                  class="text-xs text-muted"
+                >
+                  {{ product.unlimitedStock ? 'Stok Tersedia' : `Stok: ${product.stock}` }}
+                </span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Pagination Bar -->
+          <div
+            v-if="totalPages > 1"
+            class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-default text-xs"
           >
-            <div class="flex items-start justify-between gap-2">
-              <span class="text-xs font-medium text-primary">{{ product.category }}</span>
-              <UBadge
+            <span class="text-muted">
+              Menampilkan {{ (currentPage - 1) * pageSize + 1 }}–{{ Math.min(currentPage * pageSize, filteredProducts.length) }} dari {{ filteredProducts.length }} produk
+            </span>
+            <div class="flex items-center gap-1">
+              <UButton
+                size="xs"
+                variant="outline"
                 color="neutral"
-                variant="subtle"
+                icon="i-lucide-chevron-left"
+                :disabled="currentPage <= 1"
+                @click="currentPage--"
+              />
+              <UButton
+                v-for="p in visiblePageNumbers"
+                :key="p"
                 size="xs"
+                :variant="currentPage === p ? 'solid' : 'ghost'"
+                :color="currentPage === p ? 'primary' : 'neutral'"
+                @click="currentPage = p"
               >
-                {{ product.buyerSkuCode }}
-              </UBadge>
-            </div>
-            <div class="font-semibold text-sm mt-1">
-              {{ product.name }}
-            </div>
-            <div class="mt-2 flex items-center justify-between">
-              <span class="text-base font-bold text-primary">
-                {{ formatRupiah(product.sellingPrice) }}
-              </span>
-              <UBadge
-                v-if="!product.unlimitedStock && product.stock <= 0"
-                color="error"
-                variant="subtle"
+                {{ p }}
+              </UButton>
+              <UButton
                 size="xs"
-              >
-                Stok Habis
-              </UBadge>
-              <span
-                v-else
-                class="text-xs text-muted"
-              >
-                {{ product.unlimitedStock ? 'Stok Tersedia' : `Stok: ${product.stock}` }}
-              </span>
+                variant="outline"
+                color="neutral"
+                icon="i-lucide-chevron-right"
+                :disabled="currentPage >= totalPages"
+                @click="currentPage++"
+              />
             </div>
-          </button>
+          </div>
         </div>
       </section>
 
-      <!-- Right: Checkout Form -->
-      <section class="lg:col-span-5">
+      <!-- Right: Sticky Checkout Form -->
+      <section
+        id="checkout-panel"
+        class="lg:col-span-5 lg:sticky lg:top-20 lg:self-start"
+      >
         <UCard>
           <template #header>
             <h2 class="text-lg font-semibold">
@@ -476,6 +565,30 @@ async function submitOrder() {
           </form>
         </UCard>
       </section>
+    </div>
+
+    <!-- Mobile Sticky Quick-Checkout Bar -->
+    <div
+      v-if="selectedProduct"
+      class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-default bg-default/95 backdrop-blur px-4 py-3 flex items-center justify-between gap-3 shadow-lg"
+    >
+      <div class="min-w-0">
+        <div class="text-xs font-semibold truncate">
+          {{ selectedProduct.name }}
+        </div>
+        <div class="text-sm font-bold text-primary">
+          {{ formatRupiah(selectedProduct.sellingPrice) }}
+        </div>
+      </div>
+      <UButton
+        color="primary"
+        size="sm"
+        icon="i-lucide-arrow-down"
+        class="shrink-0"
+        @click="scrollToCheckout"
+      >
+        Lanjut Bayar
+      </UButton>
     </div>
   </UContainer>
 </template>
