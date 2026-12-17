@@ -113,7 +113,7 @@ async function applyBulkMarginNominal() {
 }
 
 // Product Create / Edit & Delete Dialogs
-const productDialog = ref<HTMLDialogElement | null>(null)
+const isProductModalOpen = ref(false)
 const deleteDialog = ref<HTMLDialogElement | null>(null)
 const editingProduct = ref<ProductDto | null>(null)
 const productToDelete = ref<ProductDto | null>(null)
@@ -123,6 +123,7 @@ const catalogCmd = ref<'prepaid' | 'pasca'>('prepaid')
 const catalogLoading = ref(false)
 const catalogError = ref('')
 const catalogItems = ref<DigiflazzCatalogItem[]>([])
+const selectedCatalogSku = ref('')
 const productSaveError = ref('')
 
 const form = reactive({
@@ -157,6 +158,7 @@ async function searchDigiflazzCatalog() {
 }
 
 function selectCatalogItem(item: DigiflazzCatalogItem) {
+  selectedCatalogSku.value = item.buyerSkuCode
   const markup = Math.max(0, props.syncMarkup || 1500)
   Object.assign(form, {
     buyerSkuCode: item.buyerSkuCode,
@@ -173,11 +175,17 @@ function selectCatalogItem(item: DigiflazzCatalogItem) {
   })
 }
 
+function handleCatalogSelect(sku: string) {
+  const found = catalogItems.value.find(i => i.buyerSkuCode === sku)
+  if (found) selectCatalogItem(found)
+}
+
 function openCreateModal() {
   editingProduct.value = null
   productSaveError.value = ''
   catalogError.value = ''
   catalogSearch.value = ''
+  selectedCatalogSku.value = ''
   catalogItems.value = []
   Object.assign(form, {
     buyerSkuCode: '',
@@ -194,12 +202,21 @@ function openCreateModal() {
     inputHint: '',
     inputPattern: ''
   })
-  productDialog.value?.showModal()
+  isProductModalOpen.value = true
   searchDigiflazzCatalog()
 }
 
+let catalogSearchTimer: ReturnType<typeof setTimeout> | null = null
+watch(catalogSearch, () => {
+  if (editingProduct.value || !isProductModalOpen.value) return
+  if (catalogSearchTimer) clearTimeout(catalogSearchTimer)
+  catalogSearchTimer = setTimeout(() => {
+    searchDigiflazzCatalog()
+  }, 350)
+})
+
 watch(catalogCmd, () => {
-  if (!editingProduct.value && productDialog.value?.open) {
+  if (!editingProduct.value && isProductModalOpen.value) {
     searchDigiflazzCatalog()
   }
 })
@@ -222,7 +239,7 @@ function openEditModal(p: ProductDto) {
     inputHint: p.inputHint || '',
     inputPattern: p.inputPattern || ''
   })
-  productDialog.value?.showModal()
+  isProductModalOpen.value = true
 }
 
 async function saveProduct() {
@@ -239,7 +256,7 @@ async function saveProduct() {
         body: { ...form }
       })
     }
-    productDialog.value?.close()
+    isProductModalOpen.value = false
     emit('refresh')
   } catch (err: unknown) {
     const fetchErr = err as { data?: { detail?: string, title?: string } }
@@ -519,207 +536,243 @@ defineExpose({ openCreateModal })
       </div>
     </div>
 
-    <!-- Product Create / Edit Dialog -->
-    <dialog
-      ref="productDialog"
-      aria-labelledby="product-dialog-title"
-      class="m-auto rounded-xl border border-default bg-default p-6 w-full max-w-xl shadow-xl max-h-[90vh] overflow-y-auto"
+    <!-- Product Create / Edit Modal (UModal agar USelect portal tidak tertutup top-layer) -->
+    <UModal
+      v-model:open="isProductModalOpen"
+      :title="editingProduct ? 'Atur Harga Jual Produk Digiflazz' : 'Tambah Produk Terhubung Digiflazz'"
+      :description="editingProduct
+        ? 'Harga modal & stok disinkronkan otomatis dari Digiflazz. Atur harga jual dan status di toko Anda.'
+        : 'Cari dan pilih SKU langsung dari katalog Digiflazz agar transaksi otomatis terhubung saat dibeli.'"
+      class="sm:max-w-xl"
     >
-      <h1
-        id="product-dialog-title"
-        class="text-lg font-bold mb-1"
-      >
-        {{ editingProduct ? 'Atur Harga Jual Produk Digiflazz' : 'Tambah Produk Terhubung Digiflazz' }}
-      </h1>
-      <p class="text-xs text-muted mb-4">
-        {{ editingProduct
-          ? 'Harga modal & stok disinkronkan otomatis dari Digiflazz. Atur harga jual dan status di toko Anda.'
-          : 'Pilih SKU langsung dari katalog Digiflazz agar transaksi otomatis terhubung saat dibeli.' }}
-      </p>
+      <template #body>
+        <div
+          v-if="!editingProduct"
+          class="mb-4 rounded-lg border border-default bg-elevated/50 p-3 space-y-2.5"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <USelect
+              v-model="catalogCmd"
+              :items="['prepaid', 'pasca']"
+              size="xs"
+              class="w-28"
+              aria-label="Jenis Produk Digiflazz"
+            />
+            <UInput
+              v-model="catalogSearch"
+              icon="i-lucide-search"
+              placeholder="Ketik nama / SKU di Digiflazz (mis. ML, xld10, PLN)..."
+              size="xs"
+              class="flex-1 min-w-40"
+              @keydown.enter.prevent="searchDigiflazzCatalog"
+            />
+            <UButton
+              type="button"
+              size="xs"
+              color="primary"
+              :loading="catalogLoading"
+              @click="searchDigiflazzCatalog"
+            >
+              Cari
+            </UButton>
+          </div>
 
-      <div
-        v-if="!editingProduct"
-        class="mb-4 rounded-lg border border-default bg-elevated/50 p-3 space-y-2.5"
-      >
-        <div class="flex flex-wrap items-center gap-2">
-          <USelect
-            v-model="catalogCmd"
-            :items="['prepaid', 'pasca']"
-            size="xs"
-            class="w-28"
-            aria-label="Jenis Produk Digiflazz"
+          <UAlert
+            v-if="catalogError"
+            color="error"
+            variant="subtle"
+            :title="catalogError"
           />
-          <input
-            v-model="catalogSearch"
-            type="text"
-            placeholder="Cari SKU / nama di Digiflazz (mis. ML, xld10, PLN)..."
-            class="flex-1 min-w-40 rounded-md border border-default bg-default px-2.5 py-1.5 text-xs"
-            @keydown.enter.prevent="searchDigiflazzCatalog"
+
+          <div
+            v-else-if="catalogLoading"
+            class="text-xs text-muted py-2"
           >
-          <UButton
-            type="button"
-            size="xs"
-            color="primary"
-            :loading="catalogLoading"
-            icon="i-lucide-search"
-            @click="searchDigiflazzCatalog"
+            Memuat katalog Digiflazz...
+          </div>
+
+          <div
+            v-else-if="catalogItems.length === 0"
+            class="text-xs text-muted py-2"
           >
-            Cari
-          </UButton>
+            Tidak ada produk Digiflazz yang cocok dengan pencarian.
+          </div>
+
+          <template v-else>
+            <div>
+              <label
+                for="digiflazz-select"
+                class="block text-[11px] font-medium text-muted mb-1"
+              >Pilih Produk Digiflazz ({{ catalogItems.length }} hasil)</label>
+              <USelect
+                id="digiflazz-select"
+                v-model="selectedCatalogSku"
+                :items="catalogItems.map(i => ({
+                  label: `[${i.buyerSkuCode}] ${i.productName} — ${formatRupiah(i.price)}${i.alreadyInStore ? ' (Sudah Ada)' : ''}${!i.isAvailable ? ' [Gangguan]' : ''}`,
+                  value: i.buyerSkuCode,
+                  disabled: i.alreadyInStore
+                }))"
+                placeholder="-- Pilih produk dari Digiflazz --"
+                size="xs"
+                class="w-full"
+                @update:model-value="handleCatalogSelect"
+              />
+            </div>
+
+            <div class="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+              <div
+                v-for="item in catalogItems"
+                :key="item.buyerSkuCode"
+                class="rounded-md border border-default bg-default px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs"
+                :class="selectedCatalogSku === item.buyerSkuCode ? 'border-primary bg-primary/5' : ''"
+              >
+                <div class="min-w-0">
+                  <div class="font-medium truncate">
+                    {{ item.productName }}
+                  </div>
+                  <div class="text-[11px] text-muted">
+                    <code>{{ item.buyerSkuCode }}</code> • {{ formatRupiah(item.price) }}
+                    <span v-if="!item.isAvailable"> • <span class="text-warning">Gangguan</span></span>
+                  </div>
+                </div>
+                <UButton
+                  type="button"
+                  size="xs"
+                  :disabled="item.alreadyInStore"
+                  :color="item.alreadyInStore ? 'neutral' : 'primary'"
+                  variant="subtle"
+                  @click="selectCatalogItem(item)"
+                >
+                  {{ item.alreadyInStore ? 'Sudah Ada' : selectedCatalogSku === item.buyerSkuCode ? 'Dipilih' : 'Pilih' }}
+                </UButton>
+              </div>
+            </div>
+          </template>
         </div>
 
-        <UAlert
-          v-if="catalogError"
-          color="error"
-          variant="subtle"
-          :title="catalogError"
-        />
-
-        <div v-if="catalogItems.length > 0">
-          <label
-            for="digiflazz-select"
-            class="block text-[11px] font-medium text-muted mb-1"
-          >Pilih Produk Digiflazz</label>
-          <USelect
-            id="digiflazz-select"
-            :model-value="form.buyerSkuCode"
-            :items="catalogItems.map(i => ({
-              label: `[${i.buyerSkuCode}] ${i.productName} — ${formatRupiah(i.price)}${i.alreadyInStore ? ' (Sudah Ada)' : ''}${!i.isAvailable ? ' [Gangguan]' : ''}`,
-              value: i.buyerSkuCode,
-              disabled: i.alreadyInStore
-            }))"
-            placeholder="-- Pilih produk dari Digiflazz --"
-            size="xs"
-            class="w-full"
-            @update:model-value="(sku: string) => {
-              const found = catalogItems.find(i => i.buyerSkuCode === sku)
-              if (found) selectCatalogItem(found)
-            }"
+        <form
+          id="admin-product-form"
+          class="space-y-3"
+          @submit.prevent="saveProduct"
+        >
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                for="p-sku"
+                class="block text-xs font-medium mb-1"
+              >SKU Digiflazz (buyer_sku_code)</label>
+              <input
+                id="p-sku"
+                v-model="form.buyerSkuCode"
+                :disabled="!!editingProduct"
+                required
+                placeholder="Contoh: xld10 / ML86"
+                class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+                :class="editingProduct ? 'bg-elevated opacity-80' : 'bg-default'"
+              >
+            </div>
+            <div>
+              <label
+                for="p-cat"
+                class="block text-xs font-medium mb-1"
+              >Kategori</label>
+              <input
+                id="p-cat"
+                v-model="form.category"
+                required
+                class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+              >
+            </div>
+          </div>
+          <div>
+            <label
+              for="p-name"
+              class="block text-xs font-medium mb-1"
+            >Nama Produk</label>
+            <input
+              id="p-name"
+              v-model="form.name"
+              required
+              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+            >
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                for="p-base"
+                class="block text-xs font-medium mb-1"
+              >Harga Modal Digiflazz (Rp)</label>
+              <input
+                id="p-base"
+                v-model.number="form.basePrice"
+                type="number"
+                min="1"
+                required
+                :disabled="!!editingProduct"
+                class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+                :class="editingProduct ? 'bg-elevated opacity-80' : 'bg-default'"
+              >
+            </div>
+            <div>
+              <label
+                for="p-sell"
+                class="block text-xs font-medium mb-1"
+              >Harga Jual Toko (Rp)</label>
+              <input
+                id="p-sell"
+                v-model.number="form.sellingPrice"
+                type="number"
+                min="100"
+                required
+                class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+              >
+            </div>
+          </div>
+          <div class="rounded-md bg-elevated px-3 py-2 text-xs flex items-center justify-between">
+            <span class="text-muted">Estimasi Margin / Profit per Transaksi:</span>
+            <span
+              class="font-bold"
+              :class="form.sellingPrice >= form.basePrice ? 'text-success' : 'text-error'"
+            >
+              {{ formatRupiah(form.sellingPrice - form.basePrice) }}
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input
+              id="p-active"
+              v-model="form.isActive"
+              type="checkbox"
+            >
+            <label
+              for="p-active"
+              class="text-sm"
+            >Produk Aktif (uncheck jika sedang gangguan)</label>
+          </div>
+          <UAlert
+            v-if="productSaveError"
+            color="error"
+            variant="subtle"
+            :title="productSaveError"
           />
-        </div>
-      </div>
-
-      <form
-        class="space-y-3"
-        @submit.prevent="saveProduct"
-      >
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label
-              for="p-sku"
-              class="block text-xs font-medium mb-1"
-            >SKU Digiflazz (buyer_sku_code)</label>
-            <input
-              id="p-sku"
-              v-model="form.buyerSkuCode"
-              :disabled="!!editingProduct"
-              required
-              placeholder="Contoh: xld10 / ML86"
-              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
-              :class="editingProduct ? 'bg-elevated opacity-80' : 'bg-default'"
+          <div class="flex justify-end gap-2 pt-3">
+            <UButton
+              type="button"
+              variant="outline"
+              color="neutral"
+              @click="isProductModalOpen = false"
             >
-          </div>
-          <div>
-            <label
-              for="p-cat"
-              class="block text-xs font-medium mb-1"
-            >Kategori</label>
-            <input
-              id="p-cat"
-              v-model="form.category"
-              required
-              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+              Batal
+            </UButton>
+            <UButton
+              type="submit"
+              color="primary"
             >
+              Simpan
+            </UButton>
           </div>
-        </div>
-        <div>
-          <label
-            for="p-name"
-            class="block text-xs font-medium mb-1"
-          >Nama Produk</label>
-          <input
-            id="p-name"
-            v-model="form.name"
-            required
-            class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
-          >
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label
-              for="p-base"
-              class="block text-xs font-medium mb-1"
-            >Harga Modal Digiflazz (Rp)</label>
-            <input
-              id="p-base"
-              v-model.number="form.basePrice"
-              type="number"
-              min="1"
-              required
-              :disabled="!!editingProduct"
-              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
-              :class="editingProduct ? 'bg-elevated opacity-80' : 'bg-default'"
-            >
-          </div>
-          <div>
-            <label
-              for="p-sell"
-              class="block text-xs font-medium mb-1"
-            >Harga Jual Toko (Rp)</label>
-            <input
-              id="p-sell"
-              v-model.number="form.sellingPrice"
-              type="number"
-              min="100"
-              required
-              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
-            >
-          </div>
-        </div>
-        <div class="rounded-md bg-elevated px-3 py-2 text-xs flex items-center justify-between">
-          <span class="text-muted">Estimasi Margin / Profit per Transaksi:</span>
-          <span
-            class="font-bold"
-            :class="form.sellingPrice >= form.basePrice ? 'text-success' : 'text-error'"
-          >
-            {{ formatRupiah(form.sellingPrice - form.basePrice) }}
-          </span>
-        </div>
-        <div class="flex items-center gap-2">
-          <input
-            id="p-active"
-            v-model="form.isActive"
-            type="checkbox"
-          >
-          <label
-            for="p-active"
-            class="text-sm"
-          >Produk Aktif (uncheck jika sedang gangguan)</label>
-        </div>
-        <UAlert
-          v-if="productSaveError"
-          color="error"
-          variant="subtle"
-          :title="productSaveError"
-        />
-        <div class="flex justify-end gap-2 pt-3">
-          <UButton
-            type="button"
-            variant="outline"
-            color="neutral"
-            @click="productDialog?.close()"
-          >
-            Batal
-          </UButton>
-          <UButton
-            type="submit"
-            color="primary"
-          >
-            Simpan
-          </UButton>
-        </div>
-      </form>
-    </dialog>
+        </form>
+      </template>
+    </UModal>
 
     <!-- Delete Confirmation Dialog -->
     <dialog

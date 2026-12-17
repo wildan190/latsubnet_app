@@ -55,7 +55,9 @@ public class SearchDigiflazzCatalogQueryHandler(
                 i.Category.Contains(q, StringComparison.OrdinalIgnoreCase));
 
         return filtered
-            .Take(30)
+            .OrderBy(i => existingSkus.Contains(i.BuyerSkuCode.Trim()))
+            .ThenBy(i => i.ProductName)
+            .Take(100)
             .Select(i => new DigiflazzCatalogSearchItem(
                 i.BuyerSkuCode.Trim(),
                 i.ProductName,
