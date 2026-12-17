@@ -1,0 +1,702 @@
+<script setup lang="ts">
+import type { ProductDto } from '~/composables/useApi'
+import { formatRupiah } from '~/composables/useApi'
+
+interface DigiflazzCatalogItem {
+  buyerSkuCode: string
+  productName: string
+  category: string
+  brand: string
+  type: string
+  price: number
+  isAvailable: boolean
+  unlimitedStock: boolean
+  stock: number
+  description?: string | null
+  alreadyInStore: boolean
+}
+
+const props = defineProps<{
+  products: ProductDto[]
+  syncMarkup: number
+}>()
+
+const emit = defineEmits<{
+  refresh: []
+  feedback: [type: 'success' | 'error', message: string]
+}>()
+
+const { apiFetch } = useApi()
+
+const search = ref('')
+const categoryFilter = ref('Semua')
+const statusFilter = ref<'Semua' | 'Aktif' | 'Gangguan'>('Semua')
+const page = ref(1)
+const pageSize = 15
+const bulkMarginLoading = ref(false)
+
+const categories = computed(() => {
+  const cats = Array.from(new Set(props.products.map(p => p.category))).sort()
+  return ['Semua', ...cats]
+})
+
+const filteredProducts = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return props.products.filter((p) => {
+    const matchCat = categoryFilter.value === 'Semua' || p.category === categoryFilter.value
+    const matchStatus = statusFilter.value === 'Semua'
+      || (statusFilter.value === 'Aktif' && p.isActive)
+      || (statusFilter.value === 'Gangguan' && !p.isActive)
+    const matchQ = !q || p.name.toLowerCase().includes(q) || p.buyerSkuCode.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)
+    return matchCat && matchStatus && matchQ
+  })
+})
+
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredProducts.value.length / pageSize)))
+const paginatedProducts = computed(() => {
+  const start = (page.value - 1) * pageSize
+  return filteredProducts.value.slice(start, start + pageSize)
+})
+
+watch([search, categoryFilter, statusFilter], () => {
+  page.value = 1
+})
+
+async function applyBulkMarginPercent(percent: number) {
+  bulkMarginLoading.value = true
+  try {
+    const res = await apiFetch<{ updatedCount: number }>('/products/apply-margin', {
+      method: 'POST',
+      body: { markupAmount: 0, markupPercent: Math.max(0, percent), category: null }
+    })
+    emit('feedback', 'success', `Margin ${percent}% berhasil diterapkan ke ${res.updatedCount} produk.`)
+    emit('refresh')
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { detail?: string, title?: string } }
+    emit('feedback', 'error', fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal menerapkan margin 3%.')
+  } finally {
+    bulkMarginLoading.value = false
+  }
+}
+
+async function applyBulkMarginNominal() {
+  bulkMarginLoading.value = true
+  try {
+    const res = await apiFetch<{ updatedCount: number }>('/products/apply-margin', {
+      method: 'POST',
+      body: {
+        markupAmount: Math.max(0, props.syncMarkup || 0),
+        markupPercent: null,
+        category: categoryFilter.value === 'Semua' ? null : categoryFilter.value
+      }
+    })
+    emit('feedback', 'success', `Margin +${formatRupiah(props.syncMarkup || 0)} diterapkan ke ${res.updatedCount} produk.`)
+    emit('refresh')
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { detail?: string, title?: string } }
+    emit('feedback', 'error', fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal menerapkan margin.')
+  } finally {
+    bulkMarginLoading.value = false
+  }
+}
+
+// Product Create / Edit & Delete Dialogs
+const productDialog = ref<HTMLDialogElement | null>(null)
+const deleteDialog = ref<HTMLDialogElement | null>(null)
+const editingProduct = ref<ProductDto | null>(null)
+const productToDelete = ref<ProductDto | null>(null)
+
+const catalogSearch = ref('')
+const catalogCmd = ref<'prepaid' | 'pasca'>('prepaid')
+const catalogLoading = ref(false)
+const catalogError = ref('')
+const catalogItems = ref<DigiflazzCatalogItem[]>([])
+const productSaveError = ref('')
+
+const form = reactive({
+  buyerSkuCode: '',
+  name: '',
+  category: 'Mobile Legends',
+  brand: 'MOBILE LEGENDS',
+  type: 'Umum',
+  description: '',
+  basePrice: 10000,
+  sellingPrice: 11500,
+  isActive: true,
+  unlimitedStock: true,
+  stock: 0,
+  inputHint: '',
+  inputPattern: ''
+})
+
+async function searchDigiflazzCatalog() {
+  catalogLoading.value = true
+  catalogError.value = ''
+  try {
+    const params = new URLSearchParams({ cmd: catalogCmd.value })
+    if (catalogSearch.value.trim()) params.set('search', catalogSearch.value.trim())
+    catalogItems.value = await apiFetch<DigiflazzCatalogItem[]>(`/products/digiflazz-catalog?${params.toString()}`)
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { detail?: string, title?: string } }
+    catalogError.value = fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal mengambil katalog dari Digiflazz.'
+  } finally {
+    catalogLoading.value = false
+  }
+}
+
+function selectCatalogItem(item: DigiflazzCatalogItem) {
+  const markup = Math.max(0, props.syncMarkup || 1500)
+  Object.assign(form, {
+    buyerSkuCode: item.buyerSkuCode,
+    name: item.productName,
+    category: item.category || item.brand || 'Umum',
+    brand: item.brand || item.category || 'UMUM',
+    type: item.type || 'Umum',
+    description: item.description || '',
+    basePrice: item.price,
+    sellingPrice: item.price + markup,
+    isActive: item.isAvailable,
+    unlimitedStock: item.unlimitedStock,
+    stock: item.stock
+  })
+}
+
+function openCreateModal() {
+  editingProduct.value = null
+  productSaveError.value = ''
+  catalogError.value = ''
+  catalogSearch.value = ''
+  catalogItems.value = []
+  Object.assign(form, {
+    buyerSkuCode: '',
+    name: '',
+    category: 'Mobile Legends',
+    brand: 'MOBILE LEGENDS',
+    type: 'Umum',
+    description: '',
+    basePrice: 10000,
+    sellingPrice: 10000 + Math.max(0, props.syncMarkup || 1500),
+    isActive: true,
+    unlimitedStock: true,
+    stock: 0,
+    inputHint: '',
+    inputPattern: ''
+  })
+  productDialog.value?.showModal()
+  searchDigiflazzCatalog()
+}
+
+watch(catalogCmd, () => {
+  if (!editingProduct.value && productDialog.value?.open) {
+    searchDigiflazzCatalog()
+  }
+})
+
+function openEditModal(p: ProductDto) {
+  editingProduct.value = p
+  productSaveError.value = ''
+  Object.assign(form, {
+    buyerSkuCode: p.buyerSkuCode,
+    name: p.name,
+    category: p.category,
+    brand: p.brand,
+    type: p.type,
+    description: p.description || '',
+    basePrice: p.basePrice,
+    sellingPrice: p.sellingPrice,
+    isActive: p.isActive,
+    unlimitedStock: p.unlimitedStock,
+    stock: p.stock,
+    inputHint: p.inputHint || '',
+    inputPattern: p.inputPattern || ''
+  })
+  productDialog.value?.showModal()
+}
+
+async function saveProduct() {
+  productSaveError.value = ''
+  try {
+    if (editingProduct.value) {
+      await apiFetch(`/products/${editingProduct.value.id}`, {
+        method: 'PUT',
+        body: { ...form, id: editingProduct.value.id }
+      })
+    } else {
+      await apiFetch('/products', {
+        method: 'POST',
+        body: { ...form }
+      })
+    }
+    productDialog.value?.close()
+    emit('refresh')
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { detail?: string, title?: string } }
+    productSaveError.value = fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal menyimpan produk.'
+  }
+}
+
+function confirmDelete(p: ProductDto) {
+  productToDelete.value = p
+  deleteDialog.value?.showModal()
+}
+
+async function executeDelete() {
+  if (!productToDelete.value) return
+  await apiFetch(`/products/${productToDelete.value.id}`, { method: 'DELETE' })
+  deleteDialog.value?.close()
+  productToDelete.value = null
+  emit('refresh')
+}
+
+defineExpose({ openCreateModal })
+</script>
+
+<template>
+  <UCard>
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <UInput
+          v-model="search"
+          icon="i-lucide-search"
+          placeholder="Cari SKU atau nama produk..."
+          size="sm"
+          class="w-56"
+        />
+        <USelect
+          v-model="categoryFilter"
+          :items="categories"
+          size="sm"
+          class="w-44"
+          aria-label="Filter Kategori Produk"
+        />
+        <USelect
+          v-model="statusFilter"
+          :items="['Semua', 'Aktif', 'Gangguan']"
+          size="sm"
+          class="w-36"
+          aria-label="Filter Status Produk"
+        />
+        <UButton
+          size="xs"
+          variant="solid"
+          color="primary"
+          :loading="bulkMarginLoading"
+          @click="applyBulkMarginPercent(3)"
+        >
+          Terapkan Margin 3% (Semua Produk)
+        </UButton>
+        <UButton
+          size="xs"
+          variant="outline"
+          color="neutral"
+          :loading="bulkMarginLoading"
+          @click="applyBulkMarginNominal"
+        >
+          +{{ formatRupiah(syncMarkup || 0) }} ({{ categoryFilter }})
+        </UButton>
+      </div>
+      <span class="text-xs text-muted">
+        {{ filteredProducts.length }} produk ditemukan
+      </span>
+    </div>
+
+    <div
+      tabindex="0"
+      role="region"
+      aria-label="Daftar Produk"
+      class="table-wrapper"
+    >
+      <table class="ppob-table text-sm">
+        <thead>
+          <tr class="border-b border-default text-left text-xs text-muted">
+            <th class="py-2 px-3">
+              SKU
+            </th>
+            <th class="py-2 px-3">
+              Nama Produk
+            </th>
+            <th class="py-2 px-3">
+              Kategori
+            </th>
+            <th class="py-2 px-3">
+              Modal (Digiflazz)
+            </th>
+            <th class="py-2 px-3">
+              Harga Jual
+            </th>
+            <th class="py-2 px-3">
+              Margin
+            </th>
+            <th class="py-2 px-3">
+              Stok Digiflazz
+            </th>
+            <th class="py-2 px-3">
+              Status
+            </th>
+            <th class="py-2 px-3">
+              Aksi
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="p in paginatedProducts"
+            :key="p.id"
+            class="border-b border-default/60"
+            :class="!p.isActive ? 'bg-warning/5' : ''"
+          >
+            <td
+              data-label="SKU"
+              class="py-2 px-3 font-mono text-xs"
+            >
+              {{ p.buyerSkuCode }}
+            </td>
+            <td
+              data-label="Nama Produk"
+              class="py-2 px-3 font-medium"
+            >
+              {{ p.name }}
+            </td>
+            <td
+              data-label="Kategori"
+              class="py-2 px-3"
+            >
+              {{ p.category }}
+            </td>
+            <td
+              data-label="Modal (Digiflazz)"
+              class="py-2 px-3"
+            >
+              {{ formatRupiah(p.basePrice) }}
+            </td>
+            <td
+              data-label="Harga Jual"
+              class="py-2 px-3 font-semibold text-primary"
+            >
+              {{ formatRupiah(p.sellingPrice) }}
+            </td>
+            <td
+              data-label="Margin"
+              class="py-2 px-3 text-xs font-medium text-success"
+            >
+              +{{ formatRupiah(p.sellingPrice - p.basePrice) }}
+            </td>
+            <td
+              data-label="Stok Digiflazz"
+              class="py-2 px-3"
+            >
+              <UBadge
+                :color="p.unlimitedStock || p.stock > 0 ? 'info' : 'error'"
+                variant="subtle"
+                size="xs"
+              >
+                {{ p.unlimitedStock ? 'Unlimited' : (p.stock > 0 ? `Stok: ${p.stock}` : 'Habis') }}
+              </UBadge>
+            </td>
+            <td
+              data-label="Status"
+              class="py-2 px-3"
+            >
+              <UBadge
+                :color="p.isActive ? 'success' : 'warning'"
+                variant="subtle"
+                size="xs"
+                :icon="p.isActive ? 'i-lucide-check-circle' : 'i-lucide-alert-triangle'"
+              >
+                {{ p.isActive ? 'Aktif' : 'Gangguan' }}
+              </UBadge>
+            </td>
+            <td
+              data-label="Aksi"
+              class="py-2 px-3 flex gap-1"
+            >
+              <UButton
+                size="xs"
+                variant="outline"
+                @click="openEditModal(p)"
+              >
+                Edit
+              </UButton>
+              <UButton
+                size="xs"
+                variant="outline"
+                color="error"
+                @click="confirmDelete(p)"
+              >
+                Hapus
+              </UButton>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div
+      v-if="totalPages > 1"
+      class="flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-default text-xs"
+    >
+      <span class="text-muted">
+        Halaman {{ page }} dari {{ totalPages }} ({{ filteredProducts.length }} produk)
+      </span>
+      <div class="flex items-center gap-1.5">
+        <UButton
+          size="xs"
+          variant="outline"
+          color="neutral"
+          icon="i-lucide-chevron-left"
+          :disabled="page <= 1"
+          @click="page--"
+        >
+          Prev
+        </UButton>
+        <UButton
+          size="xs"
+          variant="outline"
+          color="neutral"
+          trailing-icon="i-lucide-chevron-right"
+          :disabled="page >= totalPages"
+          @click="page++"
+        >
+          Next
+        </UButton>
+      </div>
+    </div>
+
+    <!-- Product Create / Edit Dialog -->
+    <dialog
+      ref="productDialog"
+      aria-labelledby="product-dialog-title"
+      class="m-auto rounded-xl border border-default bg-default p-6 w-full max-w-xl shadow-xl max-h-[90vh] overflow-y-auto"
+    >
+      <h1
+        id="product-dialog-title"
+        class="text-lg font-bold mb-1"
+      >
+        {{ editingProduct ? 'Atur Harga Jual Produk Digiflazz' : 'Tambah Produk Terhubung Digiflazz' }}
+      </h1>
+      <p class="text-xs text-muted mb-4">
+        {{ editingProduct
+          ? 'Harga modal & stok disinkronkan otomatis dari Digiflazz. Atur harga jual dan status di toko Anda.'
+          : 'Pilih SKU langsung dari katalog Digiflazz agar transaksi otomatis terhubung saat dibeli.' }}
+      </p>
+
+      <div
+        v-if="!editingProduct"
+        class="mb-4 rounded-lg border border-default bg-elevated/50 p-3 space-y-2.5"
+      >
+        <div class="flex flex-wrap items-center gap-2">
+          <USelect
+            v-model="catalogCmd"
+            :items="['prepaid', 'pasca']"
+            size="xs"
+            class="w-28"
+            aria-label="Jenis Produk Digiflazz"
+          />
+          <input
+            v-model="catalogSearch"
+            type="text"
+            placeholder="Cari SKU / nama di Digiflazz (mis. ML, xld10, PLN)..."
+            class="flex-1 min-w-40 rounded-md border border-default bg-default px-2.5 py-1.5 text-xs"
+            @keydown.enter.prevent="searchDigiflazzCatalog"
+          >
+          <UButton
+            type="button"
+            size="xs"
+            color="primary"
+            :loading="catalogLoading"
+            icon="i-lucide-search"
+            @click="searchDigiflazzCatalog"
+          >
+            Cari
+          </UButton>
+        </div>
+
+        <UAlert
+          v-if="catalogError"
+          color="error"
+          variant="subtle"
+          :title="catalogError"
+        />
+
+        <div v-if="catalogItems.length > 0">
+          <label
+            for="digiflazz-select"
+            class="block text-[11px] font-medium text-muted mb-1"
+          >Pilih Produk Digiflazz</label>
+          <USelect
+            id="digiflazz-select"
+            :model-value="form.buyerSkuCode"
+            :items="catalogItems.map(i => ({
+              label: `[${i.buyerSkuCode}] ${i.productName} — ${formatRupiah(i.price)}${i.alreadyInStore ? ' (Sudah Ada)' : ''}${!i.isAvailable ? ' [Gangguan]' : ''}`,
+              value: i.buyerSkuCode,
+              disabled: i.alreadyInStore
+            }))"
+            placeholder="-- Pilih produk dari Digiflazz --"
+            size="xs"
+            class="w-full"
+            @update:model-value="(sku: string) => {
+              const found = catalogItems.find(i => i.buyerSkuCode === sku)
+              if (found) selectCatalogItem(found)
+            }"
+          />
+        </div>
+      </div>
+
+      <form
+        class="space-y-3"
+        @submit.prevent="saveProduct"
+      >
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label
+              for="p-sku"
+              class="block text-xs font-medium mb-1"
+            >SKU Digiflazz (buyer_sku_code)</label>
+            <input
+              id="p-sku"
+              v-model="form.buyerSkuCode"
+              :disabled="!!editingProduct"
+              required
+              placeholder="Contoh: xld10 / ML86"
+              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+              :class="editingProduct ? 'bg-elevated opacity-80' : 'bg-default'"
+            >
+          </div>
+          <div>
+            <label
+              for="p-cat"
+              class="block text-xs font-medium mb-1"
+            >Kategori</label>
+            <input
+              id="p-cat"
+              v-model="form.category"
+              required
+              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+            >
+          </div>
+        </div>
+        <div>
+          <label
+            for="p-name"
+            class="block text-xs font-medium mb-1"
+          >Nama Produk</label>
+          <input
+            id="p-name"
+            v-model="form.name"
+            required
+            class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+          >
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label
+              for="p-base"
+              class="block text-xs font-medium mb-1"
+            >Harga Modal Digiflazz (Rp)</label>
+            <input
+              id="p-base"
+              v-model.number="form.basePrice"
+              type="number"
+              min="1"
+              required
+              :disabled="!!editingProduct"
+              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+              :class="editingProduct ? 'bg-elevated opacity-80' : 'bg-default'"
+            >
+          </div>
+          <div>
+            <label
+              for="p-sell"
+              class="block text-xs font-medium mb-1"
+            >Harga Jual Toko (Rp)</label>
+            <input
+              id="p-sell"
+              v-model.number="form.sellingPrice"
+              type="number"
+              min="100"
+              required
+              class="w-full rounded-md border border-default px-3 py-1.5 text-sm"
+            >
+          </div>
+        </div>
+        <div class="rounded-md bg-elevated px-3 py-2 text-xs flex items-center justify-between">
+          <span class="text-muted">Estimasi Margin / Profit per Transaksi:</span>
+          <span
+            class="font-bold"
+            :class="form.sellingPrice >= form.basePrice ? 'text-success' : 'text-error'"
+          >
+            {{ formatRupiah(form.sellingPrice - form.basePrice) }}
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input
+            id="p-active"
+            v-model="form.isActive"
+            type="checkbox"
+          >
+          <label
+            for="p-active"
+            class="text-sm"
+          >Produk Aktif (uncheck jika sedang gangguan)</label>
+        </div>
+        <UAlert
+          v-if="productSaveError"
+          color="error"
+          variant="subtle"
+          :title="productSaveError"
+        />
+        <div class="flex justify-end gap-2 pt-3">
+          <UButton
+            type="button"
+            variant="outline"
+            color="neutral"
+            @click="productDialog?.close()"
+          >
+            Batal
+          </UButton>
+          <UButton
+            type="submit"
+            color="primary"
+          >
+            Simpan
+          </UButton>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Delete Confirmation Dialog -->
+    <dialog
+      ref="deleteDialog"
+      aria-labelledby="delete-dialog-title"
+      class="m-auto rounded-xl border border-default bg-default p-6 w-full max-w-sm shadow-xl"
+    >
+      <h1
+        id="delete-dialog-title"
+        class="text-lg font-bold"
+      >
+        Hapus Produk?
+      </h1>
+      <p class="text-sm text-muted mt-2">
+        Produk <strong>{{ productToDelete?.name }}</strong> akan dihapus atau dinonaktifkan jika sudah memiliki riwayat order.
+      </p>
+      <div class="flex justify-end gap-2 mt-5">
+        <UButton
+          type="button"
+          variant="outline"
+          color="neutral"
+          autofocus
+          @click="deleteDialog?.close()"
+        >
+          Batal
+        </UButton>
+        <UButton
+          type="button"
+          color="error"
+          @click="executeDelete"
+        >
+          Hapus
+        </UButton>
+      </div>
+    </dialog>
+  </UCard>
+</template>

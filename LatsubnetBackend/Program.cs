@@ -35,13 +35,15 @@ builder.WebHost.ConfigureKestrel(options =>
 
 // Controllers & OpenAPI + Scalar
 builder.Services.AddControllers();
+var publicBaseForDocs = (builder.Configuration["App:PublicBaseUrl"] ?? "https://api-latsubnet.phoenixtech.web.id").TrimEnd('/');
+
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer((document, _, _) =>
     {
         document.Info.Title = "Latsubnet PPOB API";
         document.Info.Version = "v1";
-        document.Info.Description = """
+        document.Info.Description = $$"""
             REST API Marketplace PPOB (Pulsa, Paket Data, Token PLN, Top-Up Game, dan Tagihan Pascabayar) dengan arsitektur CQRS (MediatR + FluentValidation + Mapster + MySQL + Redis).
 
             ### Alur Transaksi (Wallet + DB Transaction)
@@ -50,6 +52,10 @@ builder.Services.AddOpenApi(options =>
             3. **Settlement Top-Up (`POST /api/webhooks/midtrans`)**: Webhook Midtrans memverifikasi SHA-512 signature lalu mengkredit `User.Balance` secara atomik di dalam `BeginTransactionAsync`.
             4. **Pembelian Produk (`POST /api/orders`)**: Wajib login (`Bearer`). Saldo user dipotong atomik di dalam `BeginTransactionAsync` (`Balance >= Amount`), stok dicek, lalu transaksi diteruskan ke Digiflazz (`max_price` = harga jual, dan `BasePrice` dicatat sesuai harga aktual Digiflazz).
             5. **Auto-Refund ke Saldo**: Jika eksekusi Digiflazz gagal (saat order, webhook `/payload` / `/api/webhooks/digiflazz`, atau `POST /api/orders/{orderCode}/check-status`), dana otomatis dikembalikan ke `User.Balance` di dalam DB Transaction sehingga dapat dipakai kembali.
+
+            ### Embedded Payment Notification & Webhook URLs
+            - **Midtrans Payment Notification URL:** `{{publicBaseForDocs}}/api/webhooks/midtrans`
+            - **Digiflazz Webhook URL:** `{{publicBaseForDocs}}/api/webhooks/digiflazz` *(atau `{{publicBaseForDocs}}/payload`)*
 
             ### Open API v1 (Untuk Integrasi Partner / Reseller)
             1. Generate API Key melalui `POST /api/apikeys` (login JWT) → simpan key `lsub_live_...`.

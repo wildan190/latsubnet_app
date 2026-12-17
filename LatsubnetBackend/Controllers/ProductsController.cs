@@ -24,6 +24,20 @@ public class ProductsController(IMediator mediator) : ControllerBase
     }
 
     [Authorize(Roles = "Admin")]
+    [HttpGet("digiflazz-catalog")]
+    [EndpointSummary("Cari Produk dari Katalog Digiflazz")]
+    [EndpointDescription("Mengambil daftar SKU langsung dari Digiflazz (prepaid/pasca, di-cache 3 menit di Redis) untuk ditambahkan ke toko.")]
+    [ProducesResponseType<List<DigiflazzCatalogSearchItem>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<DigiflazzCatalogSearchItem>>> SearchDigiflazzCatalog(
+        [FromQuery] string? search,
+        [FromQuery] string cmd = "prepaid",
+        CancellationToken ct = default)
+    {
+        var items = await mediator.Send(new SearchDigiflazzCatalogQuery(search, cmd), ct);
+        return Ok(items);
+    }
+
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     [ProducesResponseType<ProductDto>(StatusCodes.Status201Created)]
     public async Task<ActionResult<ProductDto>> Create([FromBody] CreateProductCommand command, CancellationToken ct)
@@ -60,16 +74,16 @@ public class ProductsController(IMediator mediator) : ControllerBase
         return Ok(result);
     }
 
-    public record ApplyMarginRequest(decimal MarkupAmount, string? Category = null);
+    public record ApplyMarginRequest(decimal MarkupAmount = 0m, decimal? MarkupPercent = null, string? Category = null);
 
     [Authorize(Roles = "Admin")]
     [HttpPost("apply-margin")]
     [EndpointSummary("Terapkan Margin Harga Jual Massal")]
-    [EndpointDescription("Mengatur harga jual produk (BasePrice + MarkupAmount) untuk semua produk atau per kategori tanpa memanggil API Digiflazz.")]
+    [EndpointDescription("Mengatur harga jual produk secara massal (nominal tetap atau persentase seperti 3%) untuk semua produk atau per kategori.")]
     [ProducesResponseType<object>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ApplyMargin([FromBody] ApplyMarginRequest request, CancellationToken ct)
     {
-        var updatedCount = await mediator.Send(new ApplyMarginCommand(request.MarkupAmount, request.Category), ct);
+        var updatedCount = await mediator.Send(new ApplyMarginCommand(request.MarkupAmount, request.MarkupPercent, request.Category), ct);
         return Ok(new { updatedCount });
     }
 }
