@@ -49,7 +49,8 @@ public class WebhooksController(IMediator mediator, IConfiguration configuration
             $"{publicBase}/api/webhooks/digiflazz",
             configuration["Midtrans:ClientKey"] ?? "",
             bool.TryParse(configuration["Midtrans:UseSandboxSimulator"], out var mSim) && mSim,
-            bool.TryParse(configuration["Digiflazz:UseSandboxSimulator"], out var dSim) && dSim));
+            bool.TryParse(configuration["Digiflazz:UseSandboxSimulator"], out var dSim) && dSim,
+            bool.TryParse(configuration["Midtrans:IsProduction"], out var mProd) && mProd));
     }
 
     [HttpPost("midtrans")]

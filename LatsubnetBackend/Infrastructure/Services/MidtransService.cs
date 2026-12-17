@@ -62,6 +62,11 @@ public class MidtransService(
                 request.Headers.Add("X-Override-Notification", notificationUrl);
             }
 
+            var rawFrontend = configuration["App:FrontendUrl"] ?? "https://app.latsubnet.com";
+            var primaryFrontendUrl = rawFrontend
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .FirstOrDefault()?.TrimEnd('/') ?? "https://app.latsubnet.com";
+
             var payload = new
             {
                 transaction_details = new
@@ -83,6 +88,12 @@ public class MidtransService(
                         quantity = 1,
                         name = productName.Length > 50 ? productName[..50] : productName
                     }
+                },
+                callbacks = new
+                {
+                    finish = primaryFrontendUrl,
+                    unfinish = primaryFrontendUrl,
+                    error = primaryFrontendUrl
                 }
             };
 

@@ -2,6 +2,22 @@
 import type { WalletSummaryDto, WalletTransactionDto, WebhookConfigDto } from '~/composables/useApi'
 import { formatRupiah } from '~/composables/useApi'
 
+declare global {
+  interface Window {
+    snap?: {
+      pay: (
+        snapToken: string,
+        options?: {
+          onSuccess?: () => void
+          onPending?: () => void
+          onError?: () => void
+          onClose?: () => void
+        }
+      ) => void
+    }
+  }
+}
+
 const { apiFetch } = useApi()
 const { isAuthenticated, refreshProfile } = useAuth()
 const { isOpen, closeModal } = useTopUpModal()
@@ -64,6 +80,70 @@ function handleDialogClose() {
   closeModal()
 }
 
+function loadSnapScript(): Promise<void> {
+  if (!import.meta.client) return Promise.resolve()
+  if (window.snap) return Promise.resolve()
+
+  const clientKey = webhookConfig.value?.midtransClientKey || ''
+  const isProd = !!webhookConfig.value?.midtransIsProduction
+  const src = isProd
+    ? 'https://app.midtrans.com/snap/snap.js'
+    : 'https://app.sandbox.midtrans.com/snap/snap.js'
+
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[data-midtrans-snap="1"]')
+    if (existing) {
+      if (window.snap) {
+        resolve()
+        return
+      }
+      existing.addEventListener('load', () => resolve(), { once: true })
+      existing.addEventListener('error', () => reject(new Error('Gagal memuat Midtrans Snap.')), { once: true })
+      return
+    }
+
+    const script = document.createElement('script')
+    script.src = src
+    script.setAttribute('data-client-key', clientKey)
+    script.setAttribute('data-midtrans-snap', '1')
+    script.onload = () => resolve()
+    script.onerror = () => reject(new Error('Gagal memuat Midtrans Snap.'))
+    document.head.appendChild(script)
+  })
+}
+
+async function openSnapPopup(snapToken: string, fallbackRedirectUrl?: string | null) {
+  try {
+    await loadSnapScript()
+    if (!window.snap) throw new Error('Snap belum siap.')
+
+    // Tutup native <dialog> top-layer agar popup Midtrans Snap tampil di atas & bisa diklik
+    closeModal()
+
+    window.snap.pay(snapToken, {
+      onSuccess: async () => {
+        await refreshProfile()
+        await navigateTo('/')
+      },
+      onPending: async () => {
+        await refreshProfile()
+        await navigateTo('/')
+      },
+      onError: async () => {
+        await navigateTo('/')
+      },
+      onClose: async () => {
+        await refreshProfile()
+        await navigateTo('/')
+      }
+    })
+  } catch {
+    if (fallbackRedirectUrl && import.meta.client) {
+      window.location.href = fallbackRedirectUrl
+    }
+  }
+}
+
 async function createTopUp() {
   errorMsg.value = ''
   successMsg.value = ''
@@ -77,10 +157,11 @@ async function createTopUp() {
       }
     })
     activeTopup.value = res
-    if (res.midtransRedirectUrl && !webhookConfig.value?.midtransUseSandboxSimulator && import.meta.client) {
-      window.open(res.midtransRedirectUrl, '_blank', 'noopener,noreferrer')
-    }
     await loadWallet()
+
+    if (!webhookConfig.value?.midtransUseSandboxSimulator && res.midtransSnapToken && import.meta.client) {
+      await openSnapPopup(res.midtransSnapToken, res.midtransRedirectUrl)
+    }
   } catch (err: unknown) {
     const fetchErr = err as { data?: { detail?: string, title?: string } }
     errorMsg.value = fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal membuat tagihan top-up.'
@@ -233,14 +314,14 @@ async function simulateTopUpSuccess(refCode: string) {
       </div>
       <div class="flex flex-wrap gap-2">
         <UButton
-          v-if="activeTopup.midtransRedirectUrl && !webhookConfig?.midtransUseSandboxSimulator"
-          :to="activeTopup.midtransRedirectUrl"
-          target="_blank"
+          v-if="activeTopup.midtransSnapToken && !webhookConfig?.midtransUseSandboxSimulator"
+          type="button"
           size="xs"
           color="primary"
-          icon="i-lucide-external-link"
+          icon="i-lucide-credit-card"
+          @click="openSnapPopup(activeTopup.midtransSnapToken, activeTopup.midtransRedirectUrl)"
         >
-          Bayar via Midtrans
+          Bayar Sekarang (Popup)
         </UButton>
         <UButton
           v-if="webhookConfig?.midtransUseSandboxSimulator"
@@ -293,13 +374,13 @@ async function simulateTopUpSuccess(refCode: string) {
               {{ tx.amount >= 0 ? '+' : '' }}{{ formatRupiah(tx.amount) }}
             </span>
             <UButton
-              v-if="tx.type === 'TopUp' && tx.status === 'Pending' && tx.midtransRedirectUrl && !webhookConfig?.midtransUseSandboxSimulator"
-              :to="tx.midtransRedirectUrl"
-              target="_blank"
+              v-if="tx.type === 'TopUp' && tx.status === 'Pending' && tx.midtransSnapToken && !webhookConfig?.midtransUseSandboxSimulator"
+              type="button"
               size="xs"
               color="primary"
               variant="outline"
-              icon="i-lucide-external-link"
+              icon="i-lucide-credit-card"
+              @click="openSnapPopup(tx.midtransSnapToken, tx.midtransRedirectUrl)"
             >
               Bayar
             </UButton>

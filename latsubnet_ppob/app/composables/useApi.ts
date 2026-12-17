@@ -62,6 +62,7 @@ export interface WebhookConfigDto {
   midtransClientKey: string
   midtransUseSandboxSimulator: boolean
   digiflazzUseSandboxSimulator: boolean
+  midtransIsProduction?: boolean
 }
 
 export interface WalletTransactionDto {

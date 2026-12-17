@@ -41,4 +41,5 @@ public record WebhookConfigDto(
     string DigiflazzWebhookUrl,
     string MidtransClientKey,
     bool MidtransUseSandboxSimulator,
-    bool DigiflazzUseSandboxSimulator);
+    bool DigiflazzUseSandboxSimulator,
+    bool MidtransIsProduction = false);
