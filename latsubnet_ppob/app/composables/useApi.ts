@@ -106,6 +106,73 @@ export function getCategoryIcon(name: string): string {
   return 'i-lucide-tag'
 }
 
+const OPERATOR_BRANDS = ['TELKOMSEL', 'XL', 'AXIS', 'TRI', 'THREE', 'INDOSAT', 'IM3', 'SMARTFREN', 'BY.U', 'BYU']
+
+export function isOperatorProduct(p: Pick<ProductDto, 'brand' | 'category'>): boolean {
+  const meta = `${p.brand} ${p.category}`.toUpperCase()
+  return OPERATOR_BRANDS.some(b => meta.includes(b))
+}
+
+export function classifyPackageSeries(p: Pick<ProductDto, 'name' | 'brand' | 'category' | 'type'>): string {
+  const upperName = p.name.toUpperCase()
+  const upperType = (p.type || '').trim().toUpperCase()
+
+  // Cek seri paket populer operator Indonesia
+  if (upperName.includes('HAPPY')) return 'Happy'
+  if (upperName.includes('AON') || upperName.includes('ALWAYS ON') || upperName.includes('ALWAYSON')) return 'AON (AlwaysOn)'
+  if (upperName.includes('GETMORE')) return 'GetMore'
+  if (upperName.includes('CINTA')) return 'Cinta'
+
+  if (upperName.includes('COMBO SAKTI')) return 'Combo Sakti'
+  if (upperName.includes('INTERNET SAKTI')) return 'Internet Sakti'
+  if (upperName.includes('SUPER SERU')) return 'Super Seru'
+  if (upperName.includes('OMG')) return 'OMG!'
+  if (upperName.includes('MAXSTREAM')) return 'Maxstream'
+  if (upperName.includes('KETENGAN')) return 'Ketengan'
+  if (upperName.includes('ORBIT')) return 'Orbit'
+  if (upperName.includes('GAMESMAX')) return 'GamesMax'
+
+  if (upperName.includes('XTRA COMBO') || upperName.includes('EXTRA COMBO')) return 'Xtra Combo'
+  if (upperName.includes('XTRA KUOTA')) return 'Xtra Kuota'
+  if (upperName.includes('AKRAB')) return 'Akrab'
+  if (upperName.includes('HOTROD')) return 'HotRod'
+  if (upperName.includes('BEBAS PUAS')) return 'Bebas Puas'
+
+  if (upperName.includes('BRONET')) return 'Bronet'
+  if (upperName.includes('OWSEM')) return 'Owsem'
+  if (upperName.includes('WARNET')) return 'Warnet'
+  if (upperName.includes('AIGO')) return 'Aigo'
+  if (upperName.includes('BOOSTER')) return 'Booster'
+  if (upperName.includes('SUKA-SUKA') || upperName.includes('SUKA SUKA')) return 'Suka-Suka'
+
+  if (upperName.includes('FREEDOM INTERNET')) return 'Freedom Internet'
+  if (upperName.includes('FREEDOM COMBO')) return 'Freedom Combo'
+  if (upperName.includes('FREEDOM U')) return 'Freedom U'
+  if (upperName.includes('YELLOW')) return 'Yellow'
+  if (upperName.includes('SENSASIONAL')) return 'Sensasional'
+
+  if (upperName.includes('GOKIL')) return 'Gokil Max'
+  if (upperName.includes('NONSTOP')) return 'Nonstop'
+  if (upperName.includes('UNLIMITED')) return 'Unlimited'
+
+  if (upperName.includes('ROAMING')) return 'Roaming'
+  if (upperName.includes('NELPON') || upperName.includes('TELEPON') || upperName.includes('SMS')) return 'Nelpon & SMS'
+  if (upperName.includes('PULSA TRANSFER') || upperName.includes('TRANSFER PULSA')) return 'Pulsa Transfer'
+  if (upperName.includes('PULSA') && !upperName.includes('DATA') && !upperName.includes('KUOTA')) return 'Pulsa Reguler'
+
+  if (upperType && upperType !== 'UMUM' && upperType !== 'PASCABAYAR') {
+    return p.type.trim()
+  }
+
+  if (isOperatorProduct(p)) {
+    return /\b\d+\s?(GB|MB)\b/i.test(p.name) || upperName.includes('DATA') || upperName.includes('KUOTA')
+      ? 'Paket Data Lainnya'
+      : 'Lainnya'
+  }
+
+  return p.type && p.type !== 'Umum' ? p.type : 'Umum'
+}
+
 export function useApi() {
   const config = useRuntimeConfig()
   const { authHeaders } = useAuth()

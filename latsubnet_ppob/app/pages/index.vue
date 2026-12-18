@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { OrderDto, ProductDto, WebhookConfigDto } from '~/composables/useApi'
-import { formatRupiah, getCategoryIcon } from '~/composables/useApi'
+import { classifyPackageSeries, formatRupiah, getCategoryIcon, isOperatorProduct } from '~/composables/useApi'
 
 const { apiFetch } = useApi()
 const { user, isAuthenticated, refreshProfile } = useAuth()
@@ -13,6 +13,7 @@ const loading = ref(true)
 const errorMsg = ref('')
 
 const selectedCategory = ref('Semua')
+const selectedPackageSeries = ref('Semua')
 const searchQuery = ref('')
 const selectedProduct = ref<ProductDto | null>(null)
 
@@ -125,13 +126,34 @@ const categories = computed(() => {
   return [{ name: 'Semua', count: products.value.length }, ...sorted]
 })
 
-const filteredProducts = computed(() => {
+const categoryScopedProducts = computed(() => {
   return products.value.filter((p) => {
     const matchCat = selectedCategory.value === 'Semua' || p.category === selectedCategory.value
     const q = searchQuery.value.trim().toLowerCase()
     const matchSearch = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || p.buyerSkuCode.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q)
     return matchCat && matchSearch
   })
+})
+
+const packageSeriesList = computed(() => {
+  if (selectedCategory.value === 'Semua') return []
+  const counts = new Map<string, number>()
+  for (const p of categoryScopedProducts.value) {
+    const series = classifyPackageSeries(p)
+    counts.set(series, (counts.get(series) ?? 0) + 1)
+  }
+  if (counts.size <= 1) return []
+  const sorted = Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, count]) => ({ name, count }))
+  return [{ name: 'Semua', count: categoryScopedProducts.value.length }, ...sorted]
+})
+
+const filteredProducts = computed(() => {
+  if (selectedPackageSeries.value === 'Semua' || packageSeriesList.value.length === 0) {
+    return categoryScopedProducts.value
+  }
+  return categoryScopedProducts.value.filter(p => classifyPackageSeries(p) === selectedPackageSeries.value)
 })
 
 const pageSize = 12
@@ -160,7 +182,12 @@ const visiblePageNumbers = computed(() => {
   return pages
 })
 
-watch([selectedCategory, searchQuery], () => {
+watch(selectedCategory, () => {
+  selectedPackageSeries.value = 'Semua'
+  currentPage.value = 1
+})
+
+watch([selectedPackageSeries, searchQuery], () => {
   currentPage.value = 1
 })
 
@@ -351,6 +378,32 @@ async function submitOrder() {
           </button>
         </div>
 
+        <!-- Package Series Classification (e.g. Happy, AON, Bronet, Combo Sakti, Pulsa Reguler) -->
+        <div
+          v-if="packageSeriesList.length > 0"
+          class="rounded-xl border border-default bg-elevated/40 p-3 space-y-2"
+        >
+          <div class="text-xs font-semibold text-muted flex items-center gap-1.5">
+            <UIcon
+              name="i-lucide-layers"
+              class="size-3.5 text-primary"
+            />
+            <span>Klasifikasi Paket {{ selectedCategory }}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <UButton
+              v-for="series in packageSeriesList"
+              :key="series.name"
+              size="xs"
+              :variant="selectedPackageSeries === series.name ? 'solid' : 'outline'"
+              :color="selectedPackageSeries === series.name ? 'primary' : 'neutral'"
+              @click="selectedPackageSeries = series.name"
+            >
+              {{ series.name }} ({{ series.count }})
+            </UButton>
+          </div>
+        </div>
+
         <div
           v-if="loading"
           class="grid grid-cols-1 sm:grid-cols-2 gap-3"
@@ -390,7 +443,17 @@ async function submitOrder() {
               @click="selectedProduct = product"
             >
               <div class="flex items-start justify-between gap-2">
-                <span class="text-xs font-medium text-primary">{{ product.category }}</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs font-medium text-primary">{{ product.category }}</span>
+                  <UBadge
+                    v-if="isOperatorProduct(product)"
+                    color="secondary"
+                    variant="subtle"
+                    size="xs"
+                  >
+                    {{ classifyPackageSeries(product) }}
+                  </UBadge>
+                </div>
                 <UBadge
                   color="neutral"
                   variant="subtle"
