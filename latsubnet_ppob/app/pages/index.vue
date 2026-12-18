@@ -17,6 +17,8 @@ const searchQuery = ref('')
 const selectedProduct = ref<ProductDto | null>(null)
 
 const customerNo = ref('')
+const gameUserId = ref('')
+const gameZoneId = ref('')
 const customerEmail = ref('')
 const customerPhone = ref('')
 const paymentMethod = ref<'WALLET' | 'QRIS' | 'BCA_VA' | 'BNI_VA' | 'BRI_VA' | 'GOPAY' | 'SHOPEEPAY'>('QRIS')
@@ -44,6 +46,20 @@ const isPlnPrepaid = computed(() => {
 })
 
 const isPostpaid = computed(() => selectedProduct.value?.type === 'Pascabayar')
+const needsZoneId = computed(() => {
+  if (!selectedProduct.value) return false
+  const meta = `${selectedProduct.value.brand} ${selectedProduct.value.category} ${selectedProduct.value.name} ${selectedProduct.value.inputHint ?? ''}`.toUpperCase()
+  return meta.includes('MOBILE LEGENDS')
+    || meta.includes('MLBB')
+    || meta.includes('MAGIC CHESS')
+    || meta.includes('ZONE ID')
+})
+const resolvedCustomerNo = computed(() => {
+  if (needsZoneId.value) {
+    return `${gameUserId.value.trim()}${gameZoneId.value.trim()}`
+  }
+  return customerNo.value.trim()
+})
 const userBalance = computed(() => user.value?.balance ?? 0)
 const orderAmount = computed(() => {
   if (!selectedProduct.value) return 0
@@ -191,7 +207,7 @@ async function submitOrder() {
       method: 'POST',
       body: {
         productId: selectedProduct.value.id,
-        customerNo: customerNo.value.trim(),
+        customerNo: resolvedCustomerNo.value,
         customerEmail: customerEmail.value.trim(),
         customerPhone: customerPhone.value.trim() || null,
         paymentMethod: effectivePaymentMethod.value
@@ -479,7 +495,69 @@ async function submitOrder() {
               </div>
             </div>
 
-            <div>
+            <!-- Game User ID + Zone ID (separated) -->
+            <div
+              v-if="needsZoneId"
+              class="space-y-2"
+            >
+              <div class="grid grid-cols-12 gap-2.5">
+                <div class="col-span-7">
+                  <label
+                    for="game-user-id"
+                    class="block text-sm font-medium mb-1"
+                  >
+                    User ID
+                  </label>
+                  <input
+                    id="game-user-id"
+                    v-model="gameUserId"
+                    name="gameUserId"
+                    type="text"
+                    inputmode="numeric"
+                    required
+                    minlength="4"
+                    pattern="\d{4,12}"
+                    placeholder="Contoh: 12345678"
+                    class="ppob-input w-full rounded-md border border-default bg-default px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  >
+                  <div class="ppob-error-msg">
+                    Masukkan User ID (4–12 digit angka).
+                  </div>
+                </div>
+                <div class="col-span-5">
+                  <label
+                    for="game-zone-id"
+                    class="block text-sm font-medium mb-1"
+                  >
+                    Zone ID
+                  </label>
+                  <input
+                    id="game-zone-id"
+                    v-model="gameZoneId"
+                    name="gameZoneId"
+                    type="text"
+                    inputmode="numeric"
+                    required
+                    minlength="2"
+                    pattern="\d{2,6}"
+                    placeholder="Contoh: 1234"
+                    class="ppob-input w-full rounded-md border border-default bg-default px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  >
+                  <div class="ppob-error-msg">
+                    Masukkan Zone ID (2–6 digit).
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-muted">
+                Masukkan User ID &amp; Zone ID tanpa tanda kurung.
+                <span v-if="resolvedCustomerNo">
+                  ID dikirim: <code class="text-primary font-semibold">{{ resolvedCustomerNo }}</code>
+                </span>
+              </p>
+            </div>
+
+            <!-- Standard Single Target Input -->
+            <div v-else>
               <label
                 for="customer-no"
                 class="block text-sm font-medium mb-1"
