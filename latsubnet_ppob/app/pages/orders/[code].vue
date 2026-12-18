@@ -146,6 +146,16 @@ async function checkDigiflazzStatus() {
           </div>
         </template>
 
+        <UAlert
+          v-if="order.digiflazzStatus === 'Failed'"
+          class="mb-4"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-alert-octagon"
+          title="Alasan Transaksi Gagal"
+          :description="order.digiflazzMessage || 'Transaksi ditolak oleh provider (Digiflazz).'"
+        />
+
         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <div>
             <dt class="text-xs text-muted">
@@ -332,6 +342,15 @@ async function checkDigiflazzStatus() {
             <p class="text-muted text-xs">
               {{ log.message }}
             </p>
+            <details
+              v-if="log.payloadJson"
+              class="text-[11px] text-muted"
+            >
+              <summary class="cursor-pointer text-primary hover:underline">
+                Lihat Payload Respons
+              </summary>
+              <pre class="mt-1 rounded bg-elevated p-2 overflow-x-auto text-[10px] font-mono">{{ log.payloadJson }}</pre>
+            </details>
             <div class="text-[11px] text-muted">
               {{ new Date(log.createdAt).toLocaleString('id-ID') }}
             </div>

@@ -103,13 +103,22 @@ async function markOrderRefunded(orderCode: string, forceManualMark: boolean) {
               data-label="Digiflazz"
               class="py-2 px-3"
             >
-              <UBadge
-                :color="o.digiflazzStatus === 'Success' ? 'success' : o.digiflazzStatus === 'Failed' ? 'error' : 'neutral'"
-                variant="subtle"
-                size="xs"
-              >
-                {{ o.digiflazzStatus }}
-              </UBadge>
+              <div class="space-y-1">
+                <UBadge
+                  :color="o.digiflazzStatus === 'Success' ? 'success' : o.digiflazzStatus === 'Failed' ? 'error' : 'neutral'"
+                  variant="subtle"
+                  size="xs"
+                >
+                  {{ o.digiflazzStatus }}
+                </UBadge>
+                <p
+                  v-if="o.digiflazzStatus === 'Failed' && o.digiflazzMessage"
+                  class="text-[11px] text-error max-w-56 line-clamp-2"
+                  :title="o.digiflazzMessage"
+                >
+                  {{ o.digiflazzMessage }}
+                </p>
+              </div>
             </td>
             <td
               data-label="Aksi"
@@ -202,9 +211,18 @@ async function markOrderRefunded(orderCode: string, forceManualMark: boolean) {
             </td>
             <td
               data-label="Pesan"
-              class="py-2 px-3 text-xs"
+              class="py-2 px-3 text-xs space-y-1"
             >
-              {{ l.message }}
+              <div>{{ l.message }}</div>
+              <details
+                v-if="l.payloadJson"
+                class="text-[11px] text-muted"
+              >
+                <summary class="cursor-pointer text-primary hover:underline">
+                  Lihat Payload
+                </summary>
+                <pre class="mt-1 rounded bg-elevated p-2 max-w-md overflow-x-auto text-[10px] font-mono">{{ l.payloadJson }}</pre>
+              </details>
             </td>
           </tr>
         </tbody>

@@ -201,21 +201,30 @@ function searchOrder() {
                   data-label="Status"
                   class="py-2.5 px-3"
                 >
-                  <div class="flex flex-wrap gap-1">
-                    <UBadge
-                      :color="o.paymentStatus === 'Paid' ? 'success' : o.paymentStatus === 'Refunded' ? 'info' : o.paymentStatus === 'Failed' ? 'error' : 'warning'"
-                      variant="subtle"
-                      size="xs"
+                  <div class="flex flex-col gap-1">
+                    <div class="flex flex-wrap gap-1">
+                      <UBadge
+                        :color="o.paymentStatus === 'Paid' ? 'success' : o.paymentStatus === 'Refunded' ? 'info' : o.paymentStatus === 'Failed' ? 'error' : 'warning'"
+                        variant="subtle"
+                        size="xs"
+                      >
+                        {{ o.paymentStatus }}
+                      </UBadge>
+                      <UBadge
+                        :color="o.digiflazzStatus === 'Success' ? 'success' : o.digiflazzStatus === 'Failed' ? 'error' : 'neutral'"
+                        variant="subtle"
+                        size="xs"
+                      >
+                        {{ o.digiflazzStatus }}
+                      </UBadge>
+                    </div>
+                    <p
+                      v-if="o.digiflazzStatus === 'Failed' && o.digiflazzMessage"
+                      class="text-[11px] text-error line-clamp-2"
+                      :title="o.digiflazzMessage"
                     >
-                      {{ o.paymentStatus }}
-                    </UBadge>
-                    <UBadge
-                      :color="o.digiflazzStatus === 'Success' ? 'success' : o.digiflazzStatus === 'Failed' ? 'error' : 'neutral'"
-                      variant="subtle"
-                      size="xs"
-                    >
-                      {{ o.digiflazzStatus }}
-                    </UBadge>
+                      {{ o.digiflazzMessage }}
+                    </p>
                   </div>
                 </td>
                 <td

@@ -550,15 +550,22 @@ public class DigiflazzService(
         using var doc = JsonDocument.Parse(raw);
         if (doc.RootElement.TryGetProperty("data", out var data))
         {
-            var status = ReadString(data, "status", "Pending");
+            var rc = ReadStringOrNull(data, "rc");
+            var rawStatus = ReadString(data, "status", "");
+            var status = string.IsNullOrWhiteSpace(rawStatus)
+                ? (!string.IsNullOrEmpty(rc) && rc != "00" && rc != "03" ? "Gagal" : "Pending")
+                : rawStatus;
             var message = ReadString(data, "message");
             var sn = ReadStringOrNull(data, "sn");
-            var rc = ReadStringOrNull(data, "rc");
             decimal? price = data.TryGetProperty("price", out var prEl) ? ReadDecimal(prEl) : null;
             decimal? saldo = data.TryGetProperty("buyer_last_saldo", out var slEl) ? ReadDecimal(slEl) : null;
             var ok = !string.Equals(status, "Gagal", StringComparison.OrdinalIgnoreCase);
 
-            return new DigiflazzOrderResult(ok, status, sn, message, rc, price, saldo, raw);
+            var displayMessage = !ok && !string.IsNullOrWhiteSpace(rc)
+                ? $"[RC {rc}] {(string.IsNullOrWhiteSpace(message) ? "Transaksi ditolak Digiflazz" : message)}"
+                : message;
+
+            return new DigiflazzOrderResult(ok, status, sn, displayMessage, rc, price, saldo, raw);
         }
 
         return new DigiflazzOrderResult(false, "Gagal", null, $"Respons Digiflazz tidak valid untuk {refId}: {raw}", "99", null, null, raw);
