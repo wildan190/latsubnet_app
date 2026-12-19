@@ -34,6 +34,8 @@ const statusFilter = ref<'Semua' | 'Aktif' | 'Gangguan'>('Semua')
 const page = ref(1)
 const pageSize = 15
 const bulkMarginLoading = ref(false)
+const labelSavingId = ref<string | null>(null)
+const labelDrafts = reactive<Record<string, string>>({})
 
 const showAllCategories = ref(false)
 
@@ -73,6 +75,65 @@ const paginatedProducts = computed(() => {
 watch([search, categoryFilter, statusFilter], () => {
   page.value = 1
 })
+
+// Sinkronkan draft label tiap baris dari data server (kecuali baris yang sedang disimpan).
+watch(paginatedProducts, (rows) => {
+  for (const p of rows) {
+    if (labelSavingId.value === p.id) continue
+    labelDrafts[p.id] = p.variantLabel || ''
+  }
+}, { immediate: true })
+
+/** Warna tepi input label agar varian Global/Lokal mudah dibedakan sekilas. */
+function variantLabelInputClass(label?: string | null) {
+  switch (getVariantBadgeColor(label)) {
+    case 'info': return 'border-info/60 text-info font-medium'
+    case 'warning': return 'border-warning/60 text-warning font-medium'
+    default: return 'border-default'
+  }
+}
+
+/** Simpan label varian langsung dari tabel tanpa membuka modal. */
+async function commitVariantLabel(p: ProductDto) {
+  const next = (labelDrafts[p.id] || '').trim().slice(0, 40)
+  const current = (p.variantLabel || '').trim()
+  if (next === current) {
+    labelDrafts[p.id] = p.variantLabel || ''
+    return
+  }
+  labelSavingId.value = p.id
+  try {
+    await apiFetch(`/products/${p.id}`, {
+      method: 'PUT',
+      body: {
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        brand: p.brand,
+        description: p.description,
+        basePrice: p.basePrice,
+        sellingPrice: p.sellingPrice,
+        isActive: p.isActive,
+        unlimitedStock: p.unlimitedStock,
+        stock: p.stock,
+        inputHint: p.inputHint,
+        inputPattern: p.inputPattern,
+        variantLabel: next || null
+      }
+    })
+    p.variantLabel = next || null
+    labelDrafts[p.id] = next
+    emit('feedback', 'success', next
+      ? `Label "${next}" disimpan untuk ${p.name}.`
+      : `Label produk ${p.name} dikosongkan.`)
+  } catch (err: unknown) {
+    labelDrafts[p.id] = p.variantLabel || ''
+    const fetchErr = err as { data?: { detail?: string, title?: string } }
+    emit('feedback', 'error', fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal menyimpan label produk.')
+  } finally {
+    labelSavingId.value = null
+  }
+}
 
 async function applyBulkMarginPercent(percent: number) {
   bulkMarginLoading.value = true
@@ -393,6 +454,9 @@ defineExpose({ openCreateModal })
               Nama Produk
             </th>
             <th class="py-2 px-3">
+              Label
+            </th>
+            <th class="py-2 px-3">
               Kategori
             </th>
             <th class="py-2 px-3">
@@ -432,16 +496,29 @@ defineExpose({ openCreateModal })
               data-label="Nama Produk"
               class="py-2 px-3 font-medium"
             >
-              <div class="flex items-center gap-1.5">
-                <span>{{ p.name }}</span>
-                <UBadge
-                  v-if="p.variantLabel"
-                  :color="getVariantBadgeColor(p.variantLabel)"
-                  variant="subtle"
-                  size="xs"
+              {{ p.name }}
+            </td>
+            <td
+              data-label="Label"
+              class="py-2 px-3"
+            >
+              <div class="flex items-center gap-1">
+                <input
+                  v-model="labelDrafts[p.id]"
+                  maxlength="40"
+                  placeholder="—"
+                  class="w-24 rounded-md border bg-default px-2 py-1 text-xs"
+                  :class="variantLabelInputClass(labelDrafts[p.id])"
+                  :disabled="labelSavingId === p.id"
+                  aria-label="Label pembeda produk"
+                  @keydown.enter.prevent="commitVariantLabel(p)"
+                  @blur="commitVariantLabel(p)"
                 >
-                  {{ p.variantLabel }}
-                </UBadge>
+                <UIcon
+                  v-if="labelSavingId === p.id"
+                  name="i-lucide-loader-circle"
+                  class="size-3.5 shrink-0 animate-spin text-muted"
+                />
               </div>
             </td>
             <td
