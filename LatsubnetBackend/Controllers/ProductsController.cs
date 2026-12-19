@@ -26,7 +26,7 @@ public class ProductsController(IMediator mediator) : ControllerBase
     [Authorize(Roles = "Admin")]
     [HttpGet("digiflazz-catalog")]
     [EndpointSummary("Cari Produk dari Katalog Digiflazz")]
-    [EndpointDescription("Mengambil daftar SKU langsung dari Digiflazz (prepaid/pasca, di-cache 3 menit di Redis) untuk ditambahkan ke toko.")]
+    [EndpointDescription("Mengambil daftar SKU dari katalog Digiflazz (prepaid/pasca), di-cache di Redis (±30 menit) dan otomatis memakai data cache lama bila Digiflazz menolak (mis. limit pricelist).")]
     [ProducesResponseType<List<DigiflazzCatalogSearchItem>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<List<DigiflazzCatalogSearchItem>>> SearchDigiflazzCatalog(
         [FromQuery] string? search,

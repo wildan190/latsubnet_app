@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ProductDto } from '~/composables/useApi'
-import { formatRupiah, getCategoryIcon } from '~/composables/useApi'
+import { formatRupiah, getCategoryIcon, getVariantBadgeColor } from '~/composables/useApi'
 
 interface DigiflazzCatalogItem {
   buyerSkuCode: string
@@ -139,7 +139,8 @@ const form = reactive({
   unlimitedStock: true,
   stock: 0,
   inputHint: '',
-  inputPattern: ''
+  inputPattern: '',
+  variantLabel: ''
 })
 
 async function searchDigiflazzCatalog() {
@@ -200,7 +201,8 @@ function openCreateModal() {
     unlimitedStock: true,
     stock: 0,
     inputHint: '',
-    inputPattern: ''
+    inputPattern: '',
+    variantLabel: ''
   })
   isProductModalOpen.value = true
   searchDigiflazzCatalog()
@@ -237,7 +239,8 @@ function openEditModal(p: ProductDto) {
     unlimitedStock: p.unlimitedStock,
     stock: p.stock,
     inputHint: p.inputHint || '',
-    inputPattern: p.inputPattern || ''
+    inputPattern: p.inputPattern || '',
+    variantLabel: p.variantLabel || ''
   })
   isProductModalOpen.value = true
 }
@@ -429,7 +432,17 @@ defineExpose({ openCreateModal })
               data-label="Nama Produk"
               class="py-2 px-3 font-medium"
             >
-              {{ p.name }}
+              <div class="flex items-center gap-1.5">
+                <span>{{ p.name }}</span>
+                <UBadge
+                  v-if="p.variantLabel"
+                  :color="getVariantBadgeColor(p.variantLabel)"
+                  variant="subtle"
+                  size="xs"
+                >
+                  {{ p.variantLabel }}
+                </UBadge>
+              </div>
             </td>
             <td
               data-label="Kategori"
@@ -736,6 +749,52 @@ defineExpose({ openCreateModal })
             >
               {{ formatRupiah(form.sellingPrice - form.basePrice) }}
             </span>
+          </div>
+          <div>
+            <label
+              for="p-label"
+              class="block text-xs font-medium mb-1"
+            >Label Pembeda (mis. Global / Lokal)</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <input
+                id="p-label"
+                v-model="form.variantLabel"
+                maxlength="40"
+                placeholder="Kosongkan jika tidak perlu"
+                class="flex-1 min-w-40 rounded-md border border-default bg-default px-3 py-1.5 text-sm"
+              >
+              <UButton
+                type="button"
+                size="xs"
+                variant="outline"
+                color="neutral"
+                @click="form.variantLabel = 'Global'"
+              >
+                Global
+              </UButton>
+              <UButton
+                type="button"
+                size="xs"
+                variant="outline"
+                color="neutral"
+                @click="form.variantLabel = 'Lokal'"
+              >
+                Lokal
+              </UButton>
+              <UButton
+                v-if="form.variantLabel"
+                type="button"
+                size="xs"
+                variant="ghost"
+                color="error"
+                @click="form.variantLabel = ''"
+              >
+                Hapus
+              </UButton>
+            </div>
+            <p class="text-[11px] text-muted mt-1">
+              Akan tampil sebagai badge di halaman pembeli agar tidak tertukar.
+            </p>
           </div>
           <div class="flex items-center gap-2">
             <input

@@ -17,4 +17,5 @@ public record ProductDto(
     bool Multi,
     string? InputHint,
     string? InputPattern,
+    string? VariantLabel,
     DateTime UpdatedAt);

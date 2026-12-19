@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { OrderDto, ProductDto, VoucherValidationDto, WebhookConfigDto } from '~/composables/useApi'
-import { classifyPackageSeries, formatRupiah, getCategoryIcon, isOperatorProduct } from '~/composables/useApi'
+import { classifyPackageSeries, formatRupiah, getCategoryIcon, getVariantBadgeColor, isOperatorProduct } from '~/composables/useApi'
 
 const { apiFetch } = useApi()
 const { user, isAuthenticated, refreshProfile } = useAuth()
@@ -512,6 +512,14 @@ async function submitOrder() {
                   >
                     {{ classifyPackageSeries(product) }}
                   </UBadge>
+                  <UBadge
+                    v-if="product.variantLabel"
+                    :color="getVariantBadgeColor(product.variantLabel)"
+                    variant="solid"
+                    size="xs"
+                  >
+                    {{ product.variantLabel }}
+                  </UBadge>
                 </div>
                 <UBadge
                   color="neutral"
@@ -609,8 +617,16 @@ async function submitOrder() {
               <div class="text-xs text-muted">
                 Produk Dipilih
               </div>
-              <div class="font-semibold">
+              <div class="font-semibold flex items-center gap-1.5 flex-wrap">
                 {{ selectedProduct.name }}
+                <UBadge
+                  v-if="selectedProduct.variantLabel"
+                  :color="getVariantBadgeColor(selectedProduct.variantLabel)"
+                  variant="solid"
+                  size="xs"
+                >
+                  {{ selectedProduct.variantLabel }}
+                </UBadge>
               </div>
               <div class="text-primary font-bold">
                 {{ formatRupiah(selectedProduct.sellingPrice) }}
@@ -1004,6 +1020,14 @@ async function submitOrder() {
       <div class="min-w-0">
         <div class="text-xs font-semibold truncate">
           {{ selectedProduct.name }}
+          <UBadge
+            v-if="selectedProduct.variantLabel"
+            :color="getVariantBadgeColor(selectedProduct.variantLabel)"
+            variant="solid"
+            size="xs"
+          >
+            {{ selectedProduct.variantLabel }}
+          </UBadge>
         </div>
         <div class="text-sm font-bold text-primary">
           {{ formatRupiah(selectedProduct.sellingPrice) }}

@@ -15,6 +15,7 @@ export interface ProductDto {
   multi: boolean
   inputHint?: string | null
   inputPattern?: string | null
+  variantLabel?: string | null
   updatedAt: string
 }
 
@@ -154,6 +155,14 @@ const OPERATOR_BRANDS = ['TELKOMSEL', 'XL', 'AXIS', 'TRI', 'THREE', 'INDOSAT', '
 export function isOperatorProduct(p: Pick<ProductDto, 'brand' | 'category'>): boolean {
   const meta = `${p.brand} ${p.category}`.toUpperCase()
   return OPERATOR_BRANDS.some(b => meta.includes(b))
+}
+
+/** Warna badge untuk label varian produk (mis. Global vs Lokal) agar mudah dibedakan. */
+export function getVariantBadgeColor(label?: string | null): 'info' | 'warning' | 'secondary' {
+  const v = (label ?? '').trim().toUpperCase()
+  if (v.includes('GLOBAL')) return 'info'
+  if (v.includes('LOKAL') || v.includes('LOCAL')) return 'warning'
+  return 'secondary'
 }
 
 export function classifyPackageSeries(p: Pick<ProductDto, 'name' | 'brand' | 'category' | 'type'>): string {
