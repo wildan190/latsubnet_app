@@ -1,5 +1,6 @@
 using LatsubnetBackend.Application.Common.Interfaces;
 using LatsubnetBackend.Application.DTOs;
+using LatsubnetBackend.Application.Features.Customers;
 using LatsubnetBackend.Application.Features.Orders;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -20,6 +21,16 @@ public class AdminController(IMediator mediator, IDigiflazzService digiflazzServ
     {
         var orders = await mediator.Send(new GetOrdersQuery(null, status), ct);
         return Ok(orders);
+    }
+
+    [HttpGet("customers")]
+    [EndpointSummary("Daftar Pelanggan (Terdaftar & Guest)")]
+    [EndpointDescription("Menghimpun pelanggan dari akun terdaftar (Buyer) dan riwayat order guest. Menampilkan status registrasi, pembelian terakhir, dan saldo akun.")]
+    [ProducesResponseType<List<CustomerDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<CustomerDto>>> GetCustomers(CancellationToken ct)
+    {
+        var customers = await mediator.Send(new GetCustomersQuery(), ct);
+        return Ok(customers);
     }
 
     [HttpPost("orders/{orderCode}/refund")]

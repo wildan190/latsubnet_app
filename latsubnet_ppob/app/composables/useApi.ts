@@ -40,6 +40,8 @@ export interface OrderDto {
   customerPhone?: string | null
   basePrice: number
   amount: number
+  voucherCode?: string | null
+  discountAmount: number
   paymentMethod: string
   paymentGateway: string
   paymentStatus: string
@@ -82,6 +84,47 @@ export interface WalletTransactionDto {
 export interface WalletSummaryDto {
   balance: number
   transactions: WalletTransactionDto[]
+}
+
+export interface CustomerDto {
+  key: string
+  userId?: string | null
+  fullName?: string | null
+  email: string
+  phoneNumber?: string | null
+  isRegistered: boolean
+  balance?: number | null
+  totalOrders: number
+  totalSpent: number
+  lastOrderCode?: string | null
+  lastProductName?: string | null
+  lastOrderAmount?: number | null
+  lastOrderAt?: string | null
+}
+
+export interface VoucherDto {
+  id: string
+  code: string
+  description?: string | null
+  discountType: 'Percentage' | 'Fixed' | string
+  discountValue: number
+  maxDiscount?: number | null
+  minPurchase: number
+  usageLimit?: number | null
+  usedCount: number
+  perUserLimit: number
+  startAt?: string | null
+  endAt?: string | null
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface VoucherValidationDto {
+  valid: boolean
+  code: string
+  discountAmount: number
+  message: string
 }
 
 export function formatRupiah(value: number): string {

@@ -21,5 +21,7 @@ public class MappingConfig : IRegister
         config.NewConfig<TransactionLog, TransactionLogDto>();
 
         config.NewConfig<WalletTransaction, WalletTransactionDto>();
+
+        config.NewConfig<Voucher, VoucherDto>();
     }
 }

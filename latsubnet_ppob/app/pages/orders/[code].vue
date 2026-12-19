@@ -179,6 +179,14 @@ async function checkDigiflazzStatus() {
             </dt>
             <dd>{{ order.paymentMethod }} ({{ order.paymentGateway }})</dd>
           </div>
+          <div v-if="order.discountAmount > 0" class="sm:col-span-2 rounded-lg bg-elevated p-3 flex items-center justify-between gap-2">
+            <dt class="text-xs text-muted">
+              Diskon Voucher{{ order.voucherCode ? ` (${order.voucherCode})` : '' }}
+            </dt>
+            <dd class="font-bold text-success">
+              -{{ formatRupiah(order.discountAmount) }}
+            </dd>
+          </div>
           <div>
             <dt class="text-xs text-muted">
               Total Bayar

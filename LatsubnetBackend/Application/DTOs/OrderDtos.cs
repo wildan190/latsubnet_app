@@ -21,6 +21,8 @@ public record OrderDto(
     string? CustomerPhone,
     decimal BasePrice,
     decimal Amount,
+    string? VoucherCode,
+    decimal DiscountAmount,
     string PaymentMethod,
     string PaymentGateway,
     string PaymentStatus,

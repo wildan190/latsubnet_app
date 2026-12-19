@@ -19,6 +19,9 @@ public class Order
     public decimal BasePrice { get; set; }
     public decimal Amount { get; set; }
 
+    public string? VoucherCode { get; set; }
+    public decimal DiscountAmount { get; set; }
+
     public string PaymentMethod { get; set; } = "QRIS";
     public string PaymentGateway { get; set; } = "Midtrans";
     public string PaymentStatus { get; set; } = "Pending"; // Pending, Paid, Failed, Expired

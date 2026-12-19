@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OrderDto, ProductDto, WebhookConfigDto } from '~/composables/useApi'
+import type { OrderDto, ProductDto, VoucherValidationDto, WebhookConfigDto } from '~/composables/useApi'
 import { classifyPackageSeries, formatRupiah, getCategoryIcon, isOperatorProduct } from '~/composables/useApi'
 
 const { apiFetch } = useApi()
@@ -69,7 +69,16 @@ const orderAmount = computed(() => {
   }
   return selectedProduct.value.sellingPrice
 })
-const hasEnoughBalance = computed(() => isAuthenticated.value && userBalance.value >= orderAmount.value)
+
+// Voucher diskon (khusus pembayaran Saldo Akun)
+const voucherCode = ref('')
+const voucherApplied = ref<VoucherValidationDto | null>(null)
+const voucherError = ref('')
+const applyingVoucher = ref(false)
+const discountAmount = computed(() => (voucherApplied.value?.valid ? voucherApplied.value.discountAmount : 0))
+const payableAmount = computed(() => Math.max(0, orderAmount.value - discountAmount.value))
+
+const hasEnoughBalance = computed(() => isAuthenticated.value && userBalance.value >= payableAmount.value)
 const effectivePaymentMethod = computed(() => {
   if (!isAuthenticated.value && paymentMethod.value === 'WALLET') return 'QRIS'
   return paymentMethod.value
@@ -92,6 +101,53 @@ watch([selectedProduct, customerNo], () => {
   plnInfo.value = null
   pascaInfo.value = null
 })
+
+// Voucher hanya berlaku untuk pembayaran Saldo Akun; reset saat konteks berubah
+watch([selectedProduct, effectivePaymentMethod], () => {
+  voucherApplied.value = null
+  voucherError.value = ''
+})
+
+async function applyVoucher() {
+  const code = voucherCode.value.trim().toUpperCase()
+  voucherError.value = ''
+  voucherApplied.value = null
+  if (!code) {
+    voucherError.value = 'Masukkan kode voucher terlebih dahulu.'
+    return
+  }
+  if (effectivePaymentMethod.value !== 'WALLET') {
+    voucherError.value = 'Voucher hanya berlaku untuk pembayaran Saldo Akun.'
+    return
+  }
+  if (orderAmount.value <= 0) {
+    voucherError.value = 'Pilih produk terlebih dahulu.'
+    return
+  }
+  applyingVoucher.value = true
+  try {
+    const result = await apiFetch<VoucherValidationDto>('/vouchers/validate', {
+      method: 'POST',
+      body: { code, amount: orderAmount.value }
+    })
+    if (result.valid) {
+      voucherApplied.value = result
+    } else {
+      voucherError.value = result.message || 'Kode voucher tidak valid.'
+    }
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { detail?: string, title?: string } }
+    voucherError.value = fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal memvalidasi voucher.'
+  } finally {
+    applyingVoucher.value = false
+  }
+}
+
+function clearVoucher() {
+  voucherCode.value = ''
+  voucherApplied.value = null
+  voucherError.value = ''
+}
 
 async function checkInquiry() {
   if (!selectedProduct.value || !customerNo.value.trim()) return
@@ -237,7 +293,10 @@ async function submitOrder() {
         customerNo: resolvedCustomerNo.value,
         customerEmail: customerEmail.value.trim(),
         customerPhone: customerPhone.value.trim() || null,
-        paymentMethod: effectivePaymentMethod.value
+        paymentMethod: effectivePaymentMethod.value,
+        voucherCode: effectivePaymentMethod.value === 'WALLET' && voucherApplied.value?.valid
+          ? voucherApplied.value.code
+          : null
       }
     })
     await refreshProfile()
@@ -801,6 +860,71 @@ async function submitOrder() {
                       Top-Up
                     </UButton>
                   </div>
+
+                  <!-- Voucher Diskon (khusus Saldo Akun) -->
+                  <div
+                    v-if="effectivePaymentMethod === 'WALLET'"
+                    class="rounded-lg border border-default bg-default p-2.5 space-y-2"
+                  >
+                    <div class="flex items-center justify-between">
+                      <span class="font-semibold flex items-center gap-1.5">
+                        <UIcon
+                          name="i-lucide-ticket-percent"
+                          class="size-3.5 text-primary"
+                        />
+                        <span>Kode Voucher</span>
+                      </span>
+                      <UButton
+                        v-if="voucherApplied?.valid"
+                        type="button"
+                        size="xs"
+                        variant="link"
+                        color="neutral"
+                        @click="clearVoucher"
+                      >
+                        Hapus
+                      </UButton>
+                    </div>
+
+                    <div class="flex gap-2">
+                      <input
+                        v-model="voucherCode"
+                        type="text"
+                        placeholder="Contoh: HEMAT10"
+                        :disabled="voucherApplied?.valid"
+                        class="ppob-input flex-1 rounded-md border border-default bg-default px-2.5 py-1.5 text-xs uppercase focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
+                        @keyup.enter.prevent="applyVoucher"
+                      >
+                      <UButton
+                        type="button"
+                        size="xs"
+                        color="primary"
+                        variant="soft"
+                        :loading="applyingVoucher"
+                        :disabled="voucherApplied?.valid"
+                        @click="applyVoucher"
+                      >
+                        Pakai
+                      </UButton>
+                    </div>
+
+                    <p
+                      v-if="voucherApplied?.valid"
+                      class="text-success text-[11px] flex items-center gap-1"
+                    >
+                      <UIcon
+                        name="i-lucide-circle-check"
+                        class="size-3.5"
+                      />
+                      Voucher {{ voucherApplied.code }} aktif — potongan {{ formatRupiah(discountAmount) }}
+                    </p>
+                    <p
+                      v-else-if="voucherError"
+                      class="text-error text-[11px]"
+                    >
+                      {{ voucherError }}
+                    </p>
+                  </div>
                 </div>
 
                 <!-- Direct Midtrans Options (Available for both Guest & Member) -->
@@ -838,6 +962,24 @@ async function submitOrder() {
               :title="submitError"
             />
 
+            <div
+              v-if="discountAmount > 0"
+              class="rounded-lg bg-elevated p-3 text-xs space-y-1.5"
+            >
+              <div class="flex justify-between text-muted">
+                <span>Harga Produk</span>
+                <span>{{ formatRupiah(orderAmount) }}</span>
+              </div>
+              <div class="flex justify-between text-success">
+                <span>Diskon Voucher</span>
+                <span>-{{ formatRupiah(discountAmount) }}</span>
+              </div>
+              <div class="flex justify-between font-semibold text-sm pt-1.5 border-t border-default">
+                <span>Total Bayar</span>
+                <span class="text-primary">{{ formatRupiah(payableAmount) }}</span>
+              </div>
+            </div>
+
             <UButton
               type="submit"
               color="primary"
@@ -847,7 +989,7 @@ async function submitOrder() {
               :disabled="!canSubmitOrder"
               icon="i-lucide-shopping-cart"
             >
-              {{ effectivePaymentMethod === 'WALLET' ? 'Bayar Pakai Saldo' : 'Bayar Sekarang' }} {{ selectedProduct ? `(${formatRupiah(orderAmount)})` : '' }}
+              {{ effectivePaymentMethod === 'WALLET' ? 'Bayar Pakai Saldo' : 'Bayar Sekarang' }} {{ selectedProduct ? `(${formatRupiah(payableAmount)})` : '' }}
             </UButton>
           </form>
         </UCard>

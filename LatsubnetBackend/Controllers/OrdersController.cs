@@ -16,7 +16,8 @@ public class OrdersController(IMediator mediator) : ControllerBase
         string CustomerNo,
         string CustomerEmail,
         string? CustomerPhone,
-        string PaymentMethod = "WALLET");
+        string PaymentMethod = "WALLET",
+        string? VoucherCode = null);
 
     [AllowAnonymous]
     [HttpPost]
@@ -38,7 +39,8 @@ public class OrdersController(IMediator mediator) : ControllerBase
             request.CustomerNo,
             request.CustomerEmail,
             request.CustomerPhone,
-            request.PaymentMethod), ct);
+            request.PaymentMethod,
+            request.VoucherCode), ct);
 
         return CreatedAtAction(nameof(GetByCode), new { orderCode = order.OrderCode }, order);
     }

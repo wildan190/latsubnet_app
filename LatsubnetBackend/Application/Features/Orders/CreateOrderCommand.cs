@@ -3,6 +3,7 @@ using FluentValidation;
 using LatsubnetBackend.Application.Common.Interfaces;
 using LatsubnetBackend.Application.DTOs;
 using LatsubnetBackend.Application.Features.Products;
+using LatsubnetBackend.Application.Features.Vouchers;
 using LatsubnetBackend.Domain.Entities;
 using LatsubnetBackend.Infrastructure.Persistence;
 using MapsterMapper;
@@ -17,7 +18,8 @@ public record CreateOrderCommand(
     string CustomerNo,
     string CustomerEmail,
     string? CustomerPhone,
-    string PaymentMethod = "WALLET") : IRequest<OrderDto>;
+    string PaymentMethod = "WALLET",
+    string? VoucherCode = null) : IRequest<OrderDto>;
 
 public class CreateOrderCommandValidator : AbstractValidator<CreateOrderCommand>
 {
@@ -98,6 +100,9 @@ public class CreateOrderCommandHandler(
             amount = (inquiry.SellingPrice > 0 ? inquiry.SellingPrice : inquiry.Price) + margin;
         }
 
+        // Harga sebelum diskon, dipakai sebagai max_price ke Digiflazz agar fulfillment tetap aman saat ada voucher.
+        var grossAmount = amount;
+
         // Jalur A: Pembayaran langsung via Midtrans Snap (untuk Guest atau User yang memilih QRIS/VA/E-Wallet)
         if (method != "WALLET")
         {
@@ -155,6 +160,32 @@ public class CreateOrderCommandHandler(
 
         // Jalur B: Pembayaran Saldo Akun (User Login) dengan DB Transaction atomik
         var userId = request.UserId!.Value;
+
+        // Voucher hanya berlaku untuk pembayaran Saldo Akun.
+        var voucherCode = string.IsNullOrWhiteSpace(request.VoucherCode)
+            ? null
+            : request.VoucherCode.Trim().ToUpperInvariant();
+        decimal discountAmount = 0m;
+        Voucher? voucher = null;
+
+        if (voucherCode is not null)
+        {
+            voucher = await db.Vouchers.FirstOrDefaultAsync(v => v.Code == voucherCode, cancellationToken)
+                ?? throw new InvalidOperationException("Kode voucher tidak ditemukan.");
+
+            var usedByUser = await db.Orders.CountAsync(
+                o => o.VoucherCode == voucherCode && o.UserId == userId, cancellationToken);
+
+            var evaluation = VoucherEvaluator.Evaluate(voucher, amount, usedByUser, DateTime.UtcNow);
+            if (!evaluation.IsValid)
+            {
+                throw new InvalidOperationException(evaluation.Message);
+            }
+
+            discountAmount = evaluation.DiscountAmount;
+            amount = Math.Max(0m, amount - discountAmount);
+        }
+
         var order = new Order
         {
             OrderCode = orderCode,
@@ -167,6 +198,8 @@ public class CreateOrderCommandHandler(
             CustomerPhone = request.CustomerPhone?.Trim(),
             BasePrice = basePrice,
             Amount = amount,
+            VoucherCode = voucherCode,
+            DiscountAmount = discountAmount,
             PaymentMethod = "WALLET",
             PaymentGateway = "Saldo Akun",
             PaymentStatus = "Paid",
@@ -212,6 +245,11 @@ public class CreateOrderCommandHandler(
                 .FirstAsync(cancellationToken);
 
             db.Orders.Add(order);
+            if (voucher is not null)
+            {
+                voucher.UsedCount += 1;
+                voucher.UpdatedAt = DateTime.UtcNow;
+            }
             db.WalletTransactions.Add(new WalletTransaction
             {
                 UserId = userId,
@@ -229,7 +267,9 @@ public class CreateOrderCommandHandler(
                 EventType = "WalletPaid",
                 Source = "Wallet",
                 Status = "Paid",
-                Message = $"Saldo terpotong Rp {amount:N0} (sisa saldo: Rp {newBalance:N0})."
+                Message = discountAmount > 0
+                    ? $"Saldo terpotong Rp {amount:N0} setelah diskon voucher {voucherCode} (Rp {discountAmount:N0}). Sisa saldo: Rp {newBalance:N0}."
+                    : $"Saldo terpotong Rp {amount:N0} (sisa saldo: Rp {newBalance:N0})."
             });
 
             await db.SaveChangesAsync(cancellationToken);
@@ -278,7 +318,7 @@ public class CreateOrderCommandHandler(
         {
             digiResult = isPostpaid
                 ? await digiflazzService.PayPostpaidAsync(order.BuyerSkuCode, order.CustomerNo, orderCode, cancellationToken)
-                : await digiflazzService.CreateTransactionAsync(order.BuyerSkuCode, order.CustomerNo, orderCode, maxPrice: order.Amount, cancellationToken: cancellationToken);
+                : await digiflazzService.CreateTransactionAsync(order.BuyerSkuCode, order.CustomerNo, orderCode, maxPrice: grossAmount, cancellationToken: cancellationToken);
         }
         catch (Exception ex)
         {

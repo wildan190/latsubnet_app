@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import type { OrderDto, ProductDto, TransactionLogDto } from '~/composables/useApi'
+import type { CustomerDto, OrderDto, ProductDto, TransactionLogDto, VoucherDto } from '~/composables/useApi'
 import { formatRupiah } from '~/composables/useApi'
 
 const { apiFetch } = useApi()
 const { isAdmin } = useAuth()
 
-const activeTab = ref<'products' | 'orders' | 'logs'>('products')
+const activeTab = ref<'products' | 'orders' | 'customers' | 'vouchers' | 'logs'>('products')
 const products = ref<ProductDto[]>([])
 const orders = ref<OrderDto[]>([])
 const logs = ref<TransactionLogDto[]>([])
+const customers = ref<CustomerDto[]>([])
+const vouchers = ref<VoucherDto[]>([])
 const digiflazzBalance = ref<{ success: boolean, balance: number, message: string } | null>(null)
 
 const loading = ref(true)
@@ -28,16 +30,20 @@ function handleFeedback(type: 'success' | 'error', message: string) {
 async function loadAll() {
   loading.value = true
   try {
-    const [prods, ords, lgs, bal] = await Promise.all([
+    const [prods, ords, lgs, bal, custs, vouchs] = await Promise.all([
       apiFetch<ProductDto[]>('/products?includeInactive=true'),
       apiFetch<OrderDto[]>('/admin/orders'),
       apiFetch<TransactionLogDto[]>('/admin/logs?limit=50'),
-      apiFetch<{ success: boolean, balance: number, message: string }>('/admin/digiflazz-balance')
+      apiFetch<{ success: boolean, balance: number, message: string }>('/admin/digiflazz-balance'),
+      apiFetch<CustomerDto[]>('/admin/customers'),
+      apiFetch<VoucherDto[]>('/vouchers')
     ])
     products.value = prods
     orders.value = ords
     logs.value = lgs
     digiflazzBalance.value = bal
+    customers.value = custs
+    vouchers.value = vouchs
   } finally {
     loading.value = false
   }
@@ -202,7 +208,7 @@ function openCreateProduct() {
         />
 
         <!-- Tabs -->
-        <div class="flex gap-2 border-b border-default pb-2">
+        <div class="flex flex-wrap gap-2 border-b border-default pb-2">
           <UButton
             :variant="activeTab === 'products' ? 'solid' : 'ghost'"
             size="sm"
@@ -218,6 +224,20 @@ function openCreateProduct() {
             Semua Order ({{ orders.length }})
           </UButton>
           <UButton
+            :variant="activeTab === 'customers' ? 'solid' : 'ghost'"
+            size="sm"
+            @click="activeTab = 'customers'"
+          >
+            Pelanggan ({{ customers.length }})
+          </UButton>
+          <UButton
+            :variant="activeTab === 'vouchers' ? 'solid' : 'ghost'"
+            size="sm"
+            @click="activeTab = 'vouchers'"
+          >
+            Diskon / Voucher ({{ vouchers.length }})
+          </UButton>
+          <UButton
             :variant="activeTab === 'logs' ? 'solid' : 'ghost'"
             size="sm"
             @click="activeTab = 'logs'"
@@ -231,6 +251,19 @@ function openCreateProduct() {
           ref="productsTabRef"
           :products="products"
           :sync-markup="syncMarkup"
+          @refresh="loadAll"
+          @feedback="handleFeedback"
+        />
+
+        <AdminCustomersTab
+          v-else-if="activeTab === 'customers'"
+          :customers="customers"
+          @refresh="loadAll"
+        />
+
+        <AdminVouchersTab
+          v-else-if="activeTab === 'vouchers'"
+          :vouchers="vouchers"
           @refresh="loadAll"
           @feedback="handleFeedback"
         />

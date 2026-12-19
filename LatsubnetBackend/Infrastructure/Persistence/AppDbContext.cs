@@ -11,6 +11,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<TransactionLog> TransactionLogs => Set<TransactionLog>();
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<Voucher> Vouchers => Set<Voucher>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -63,6 +64,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(o => o.CustomerPhone).HasMaxLength(30);
             entity.Property(o => o.BasePrice).HasPrecision(18, 2);
             entity.Property(o => o.Amount).HasPrecision(18, 2);
+            entity.Property(o => o.VoucherCode).HasMaxLength(50);
+            entity.Property(o => o.DiscountAmount).HasPrecision(18, 2);
             entity.Property(o => o.PaymentMethod).HasMaxLength(50).IsRequired();
             entity.Property(o => o.PaymentGateway).HasMaxLength(50).IsRequired();
             entity.Property(o => o.PaymentStatus).HasMaxLength(30).IsRequired();
@@ -139,6 +142,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .WithMany(u => u.ApiKeys)
                 .HasForeignKey(k => k.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Voucher>(entity =>
+        {
+            entity.ToTable("vouchers");
+            entity.HasKey(v => v.Id);
+            entity.HasIndex(v => v.Code).IsUnique();
+            entity.Property(v => v.Code).HasMaxLength(50).IsRequired();
+            entity.Property(v => v.Description).HasMaxLength(300);
+            entity.Property(v => v.DiscountType).HasMaxLength(20).IsRequired();
+            entity.Property(v => v.DiscountValue).HasPrecision(18, 2);
+            entity.Property(v => v.MaxDiscount).HasPrecision(18, 2);
+            entity.Property(v => v.MinPurchase).HasPrecision(18, 2);
         });
     }
 }
