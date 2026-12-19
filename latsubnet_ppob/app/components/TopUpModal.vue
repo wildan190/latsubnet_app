@@ -246,13 +246,13 @@ async function simulateTopUpSuccess(refCode: string) {
         <label
           for="modal-topup-amount"
           class="block text-xs font-medium mb-1"
-        >Nominal Top-Up (Minimal Rp 10.000)</label>
+        >Nominal Top-Up (Minimal Rp 100)</label>
         <input
           id="modal-topup-amount"
           v-model.number="amount"
           type="number"
-          min="10000"
-          step="1000"
+          min="100"
+          step="100"
           required
           class="w-full rounded-md border border-default bg-default px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
         >

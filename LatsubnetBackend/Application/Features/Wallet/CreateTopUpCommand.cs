@@ -22,7 +22,7 @@ public class CreateTopUpCommandValidator : AbstractValidator<CreateTopUpCommand>
     {
         RuleFor(x => x.UserId).NotEmpty();
         RuleFor(x => x.Amount)
-            .GreaterThanOrEqualTo(10_000m).WithMessage("Minimal top-up saldo Rp 10.000.")
+            .GreaterThanOrEqualTo(100m).WithMessage("Minimal top-up saldo Rp 100.")
             .LessThanOrEqualTo(50_000_000m).WithMessage("Maksimal top-up saldo Rp 50.000.000.");
         RuleFor(x => x.PaymentMethod)
             .NotEmpty()
