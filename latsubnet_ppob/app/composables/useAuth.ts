@@ -74,8 +74,13 @@ export function useAuth() {
       if (import.meta.client) {
         localStorage.setItem(USER_KEY, JSON.stringify(fresh))
       }
-    } catch {
-      // ignore transient error
+    } catch (err: unknown) {
+      // Token sudah tidak valid/kedaluwarsa → bersihkan sesi agar tidak menyisakan
+      // status "login" palsu di localStorage.
+      const e = err as { status?: number, statusCode?: number, response?: { status?: number } }
+      if (e?.status === 401 || e?.statusCode === 401 || e?.response?.status === 401) {
+        logout()
+      }
     }
   }
 

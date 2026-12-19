@@ -44,6 +44,9 @@ async function loadAll() {
     digiflazzBalance.value = bal
     customers.value = custs
     vouchers.value = vouchs
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { detail?: string, title?: string } }
+    handleFeedback('error', fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal memuat data admin. Silakan login ulang.')
   } finally {
     loading.value = false
   }

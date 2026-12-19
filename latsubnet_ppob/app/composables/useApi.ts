@@ -216,19 +216,31 @@ export function classifyPackageSeries(p: Pick<ProductDto, 'name' | 'brand' | 'ca
   return p.type && p.type !== 'Umum' ? p.type : 'Umum'
 }
 
+function isUnauthorizedError(err: unknown): boolean {
+  const e = err as { status?: number, statusCode?: number, response?: { status?: number } }
+  return e?.status === 401 || e?.statusCode === 401 || e?.response?.status === 401
+}
+
 export function useApi() {
   const config = useRuntimeConfig()
-  const { authHeaders } = useAuth()
+  const { authHeaders, logout } = useAuth()
 
   async function apiFetch<T>(path: string, options: Parameters<typeof $fetch<T>>[1] = {}): Promise<T> {
     const base = config.public.apiBase.replace(/\/$/, '')
-    return await $fetch<T>(`${base}${path}`, {
-      ...options,
-      headers: {
-        ...authHeaders(),
-        ...(options?.headers as Record<string, string> | undefined)
-      }
-    })
+    try {
+      return await $fetch<T>(`${base}${path}`, {
+        ...options,
+        headers: {
+          ...authHeaders(),
+          ...(options?.headers as Record<string, string> | undefined)
+        }
+      })
+    } catch (err) {
+      // Sesi tidak valid/kedaluwarsa → bersihkan token agar UI tidak menampilkan
+      // halaman terautentikasi (mis. Admin Panel) dengan token yang sudah mati.
+      if (isUnauthorizedError(err)) logout()
+      throw err
+    }
   }
 
   return { apiFetch }
