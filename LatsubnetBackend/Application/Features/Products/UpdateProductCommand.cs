@@ -21,7 +21,7 @@ public record UpdateProductCommand(
     int Stock,
     string? InputHint,
     string? InputPattern,
-    string? VariantLabel = null) : IRequest<ProductDto>;
+    bool? IsGlobal = null) : IRequest<ProductDto>;
 
 public class UpdateProductCommandValidator : AbstractValidator<UpdateProductCommand>
 {
@@ -33,7 +33,6 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
         RuleFor(x => x.BasePrice).GreaterThan(0);
         RuleFor(x => x.SellingPrice).GreaterThanOrEqualTo(x => x.BasePrice)
             .WithMessage("Harga jual harus lebih besar atau sama dengan harga modal.");
-        RuleFor(x => x.VariantLabel).MaximumLength(40);
     }
 }
 
@@ -58,7 +57,7 @@ public class UpdateProductCommandHandler(
         product.Stock = request.Stock;
         product.InputHint = request.InputHint?.Trim();
         product.InputPattern = request.InputPattern?.Trim();
-        product.VariantLabel = request.VariantLabel?.Trim();
+        product.IsGlobal = request.IsGlobal;
         product.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);

@@ -15,7 +15,7 @@ export interface ProductDto {
   multi: boolean
   inputHint?: string | null
   inputPattern?: string | null
-  variantLabel?: string | null
+  isGlobal?: boolean | null
   updatedAt: string
 }
 
@@ -157,12 +157,24 @@ export function isOperatorProduct(p: Pick<ProductDto, 'brand' | 'category'>): bo
   return OPERATOR_BRANDS.some(b => meta.includes(b))
 }
 
-/** Warna badge untuk label varian produk (mis. Global vs Lokal) agar mudah dibedakan. */
-export function getVariantBadgeColor(label?: string | null): 'info' | 'warning' | 'secondary' {
-  const v = (label ?? '').trim().toUpperCase()
-  if (v.includes('GLOBAL')) return 'info'
-  if (v.includes('LOKAL') || v.includes('LOCAL')) return 'warning'
+/** Warna badge untuk varian produk Mobile Legends: Global (biru) vs Lokal (kuning). */
+export function getVariantBadgeColor(isGlobal?: boolean | null): 'info' | 'warning' | 'secondary' {
+  if (isGlobal === true) return 'info'
+  if (isGlobal === false) return 'warning'
   return 'secondary'
+}
+
+/** Teks badge varian. null berarti produk belum diberi label (tidak perlu badge). */
+export function getVariantLabelText(isGlobal?: boolean | null): string | null {
+  if (isGlobal === true) return 'Global'
+  if (isGlobal === false) return 'Lokal'
+  return null
+}
+
+/** Label varian Global/Lokal hanya relevan untuk produk Mobile Legends. */
+export function isMobileLegendsProduct(p: Pick<ProductDto, 'brand' | 'category'>): boolean {
+  const meta = `${p.brand} ${p.category}`.toUpperCase()
+  return meta.includes('MOBILE LEGENDS') || meta.includes('MLBB')
 }
 
 export function classifyPackageSeries(p: Pick<ProductDto, 'name' | 'brand' | 'category' | 'type'>): string {

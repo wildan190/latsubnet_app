@@ -18,7 +18,7 @@ public class Product
     public bool Multi { get; set; } = true;
     public string? InputHint { get; set; } // e.g., "Masukkan User ID + Zone ID (contoh: 12345678(1234))"
     public string? InputPattern { get; set; } // Optional regex for game ID validation
-    public string? VariantLabel { get; set; } // Penanda bebas dari admin, mis. "Global" / "Lokal"
+    public bool? IsGlobal { get; set; } // Varian Mobile Legends: true = Global, false = Lokal, null = belum diset
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

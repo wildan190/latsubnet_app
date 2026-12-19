@@ -233,6 +233,9 @@ namespace LatsubnetBackend.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<bool?>("IsGlobal")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<bool>("Multi")
                         .HasColumnType("tinyint(1)");
 
@@ -258,10 +261,6 @@ namespace LatsubnetBackend.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime(6)");
-
-                    b.Property<string>("VariantLabel")
-                        .HasMaxLength(40)
-                        .HasColumnType("varchar(40)");
 
                     b.HasKey("Id");
 

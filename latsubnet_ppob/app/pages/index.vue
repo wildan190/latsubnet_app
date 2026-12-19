@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { OrderDto, ProductDto, VoucherValidationDto, WebhookConfigDto } from '~/composables/useApi'
-import { classifyPackageSeries, formatRupiah, getCategoryIcon, getVariantBadgeColor, isOperatorProduct } from '~/composables/useApi'
+import { classifyPackageSeries, formatRupiah, getCategoryIcon, getVariantBadgeColor, getVariantLabelText, isOperatorProduct } from '~/composables/useApi'
 
 const { apiFetch } = useApi()
 const { user, isAuthenticated, refreshProfile } = useAuth()
@@ -513,12 +513,12 @@ async function submitOrder() {
                     {{ classifyPackageSeries(product) }}
                   </UBadge>
                   <UBadge
-                    v-if="product.variantLabel"
-                    :color="getVariantBadgeColor(product.variantLabel)"
+                    v-if="getVariantLabelText(product.isGlobal)"
+                    :color="getVariantBadgeColor(product.isGlobal)"
                     variant="solid"
                     size="xs"
                   >
-                    {{ product.variantLabel }}
+                    {{ getVariantLabelText(product.isGlobal) }}
                   </UBadge>
                 </div>
                 <UBadge
@@ -620,12 +620,12 @@ async function submitOrder() {
               <div class="font-semibold flex items-center gap-1.5 flex-wrap">
                 {{ selectedProduct.name }}
                 <UBadge
-                  v-if="selectedProduct.variantLabel"
-                  :color="getVariantBadgeColor(selectedProduct.variantLabel)"
+                  v-if="getVariantLabelText(selectedProduct.isGlobal)"
+                  :color="getVariantBadgeColor(selectedProduct.isGlobal)"
                   variant="solid"
                   size="xs"
                 >
-                  {{ selectedProduct.variantLabel }}
+                  {{ getVariantLabelText(selectedProduct.isGlobal) }}
                 </UBadge>
               </div>
               <div class="text-primary font-bold">
@@ -1021,12 +1021,12 @@ async function submitOrder() {
         <div class="text-xs font-semibold truncate">
           {{ selectedProduct.name }}
           <UBadge
-            v-if="selectedProduct.variantLabel"
-            :color="getVariantBadgeColor(selectedProduct.variantLabel)"
+            v-if="getVariantLabelText(selectedProduct.isGlobal)"
+            :color="getVariantBadgeColor(selectedProduct.isGlobal)"
             variant="solid"
             size="xs"
           >
-            {{ selectedProduct.variantLabel }}
+            {{ getVariantLabelText(selectedProduct.isGlobal) }}
           </UBadge>
         </div>
         <div class="text-sm font-bold text-primary">

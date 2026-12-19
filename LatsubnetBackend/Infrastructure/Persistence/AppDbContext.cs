@@ -46,7 +46,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(p => p.SellingPrice).HasPrecision(18, 2);
             entity.Property(p => p.InputHint).HasMaxLength(250);
             entity.Property(p => p.InputPattern).HasMaxLength(150);
-            entity.Property(p => p.VariantLabel).HasMaxLength(40);
             entity.Ignore(p => p.ProfitMargin);
         });
 

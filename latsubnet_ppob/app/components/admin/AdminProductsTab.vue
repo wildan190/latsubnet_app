@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ProductDto } from '~/composables/useApi'
-import { formatRupiah, getCategoryIcon, getVariantBadgeColor } from '~/composables/useApi'
+import { formatRupiah, getCategoryIcon, isMobileLegendsProduct } from '~/composables/useApi'
 
 interface DigiflazzCatalogItem {
   buyerSkuCode: string
@@ -35,7 +35,7 @@ const page = ref(1)
 const pageSize = 15
 const bulkMarginLoading = ref(false)
 const labelSavingId = ref<string | null>(null)
-const labelDrafts = reactive<Record<string, string>>({})
+const labelDrafts = reactive<Record<string, boolean>>({})
 
 const showAllCategories = ref(false)
 
@@ -80,25 +80,14 @@ watch([search, categoryFilter, statusFilter], () => {
 watch(paginatedProducts, (rows) => {
   for (const p of rows) {
     if (labelSavingId.value === p.id) continue
-    labelDrafts[p.id] = p.variantLabel || ''
+    labelDrafts[p.id] = p.isGlobal === true
   }
 }, { immediate: true })
 
-/** Warna tepi input label agar varian Global/Lokal mudah dibedakan sekilas. */
-function variantLabelInputClass(label?: string | null) {
-  switch (getVariantBadgeColor(label)) {
-    case 'info': return 'border-info/60 text-info font-medium'
-    case 'warning': return 'border-warning/60 text-warning font-medium'
-    default: return 'border-default'
-  }
-}
-
-/** Simpan label varian langsung dari tabel tanpa membuka modal. */
-async function commitVariantLabel(p: ProductDto) {
-  const next = (labelDrafts[p.id] || '').trim().slice(0, 40)
-  const current = (p.variantLabel || '').trim()
-  if (next === current) {
-    labelDrafts[p.id] = p.variantLabel || ''
+/** Simpan label varian Mobile Legends (checked = Global, uncheck = Lokal) langsung dari tabel. */
+async function commitVariantLabel(p: ProductDto, value: boolean) {
+  if (value === p.isGlobal) {
+    labelDrafts[p.id] = value
     return
   }
   labelSavingId.value = p.id
@@ -118,16 +107,14 @@ async function commitVariantLabel(p: ProductDto) {
         stock: p.stock,
         inputHint: p.inputHint,
         inputPattern: p.inputPattern,
-        variantLabel: next || null
+        isGlobal: value
       }
     })
-    p.variantLabel = next || null
-    labelDrafts[p.id] = next
-    emit('feedback', 'success', next
-      ? `Label "${next}" disimpan untuk ${p.name}.`
-      : `Label produk ${p.name} dikosongkan.`)
+    p.isGlobal = value
+    labelDrafts[p.id] = value
+    emit('feedback', 'success', `Label "${value ? 'Global' : 'Lokal'}" disimpan untuk ${p.name}.`)
   } catch (err: unknown) {
-    labelDrafts[p.id] = p.variantLabel || ''
+    labelDrafts[p.id] = p.isGlobal === true
     const fetchErr = err as { data?: { detail?: string, title?: string } }
     emit('feedback', 'error', fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal menyimpan label produk.')
   } finally {
@@ -201,7 +188,7 @@ const form = reactive({
   stock: 0,
   inputHint: '',
   inputPattern: '',
-  variantLabel: ''
+  isGlobal: false
 })
 
 async function searchDigiflazzCatalog() {
@@ -263,7 +250,7 @@ function openCreateModal() {
     stock: 0,
     inputHint: '',
     inputPattern: '',
-    variantLabel: ''
+    isGlobal: false
   })
   isProductModalOpen.value = true
   searchDigiflazzCatalog()
@@ -301,23 +288,28 @@ function openEditModal(p: ProductDto) {
     stock: p.stock,
     inputHint: p.inputHint || '',
     inputPattern: p.inputPattern || '',
-    variantLabel: p.variantLabel || ''
+    isGlobal: p.isGlobal === true
   })
   isProductModalOpen.value = true
 }
 
 async function saveProduct() {
   productSaveError.value = ''
+  // Label varian Global/Lokal hanya untuk Mobile Legends; kategori lain dikirim null.
+  const payload = {
+    ...form,
+    isGlobal: isMobileLegendsProduct({ brand: form.brand, category: form.category }) ? form.isGlobal : null
+  }
   try {
     if (editingProduct.value) {
       await apiFetch(`/products/${editingProduct.value.id}`, {
         method: 'PUT',
-        body: { ...form, id: editingProduct.value.id }
+        body: { ...payload, id: editingProduct.value.id }
       })
     } else {
       await apiFetch('/products', {
         method: 'POST',
-        body: { ...form }
+        body: { ...payload }
       })
     }
     isProductModalOpen.value = false
@@ -502,24 +494,34 @@ defineExpose({ openCreateModal })
               data-label="Label"
               class="py-2 px-3"
             >
-              <div class="flex items-center gap-1">
+              <div
+                v-if="isMobileLegendsProduct(p)"
+                class="flex items-center gap-1.5"
+              >
                 <input
-                  v-model="labelDrafts[p.id]"
-                  maxlength="40"
-                  placeholder="—"
-                  class="w-24 rounded-md border bg-default px-2 py-1 text-xs"
-                  :class="variantLabelInputClass(labelDrafts[p.id])"
+                  type="checkbox"
+                  class="size-4 rounded border-default accent-primary cursor-pointer disabled:opacity-50"
+                  :checked="labelDrafts[p.id] === true"
                   :disabled="labelSavingId === p.id"
-                  aria-label="Label pembeda produk"
-                  @keydown.enter.prevent="commitVariantLabel(p)"
-                  @blur="commitVariantLabel(p)"
+                  :aria-label="`Tandai varian Global untuk ${p.name}`"
+                  @change="commitVariantLabel(p, ($event.target as HTMLInputElement).checked)"
                 >
+                <span
+                  class="text-xs font-medium"
+                  :class="labelDrafts[p.id] ? 'text-info' : 'text-warning'"
+                >
+                  {{ labelDrafts[p.id] ? 'Global' : 'Lokal' }}
+                </span>
                 <UIcon
                   v-if="labelSavingId === p.id"
                   name="i-lucide-loader-circle"
                   class="size-3.5 shrink-0 animate-spin text-muted"
                 />
               </div>
+              <span
+                v-else
+                class="text-xs text-muted"
+              >—</span>
             </td>
             <td
               data-label="Kategori"
@@ -827,50 +829,24 @@ defineExpose({ openCreateModal })
               {{ formatRupiah(form.sellingPrice - form.basePrice) }}
             </span>
           </div>
-          <div>
-            <label
-              for="p-label"
-              class="block text-xs font-medium mb-1"
-            >Label Pembeda (mis. Global / Lokal)</label>
-            <div class="flex flex-wrap items-center gap-2">
+          <div
+            v-if="isMobileLegendsProduct({ brand: form.brand, category: form.category })"
+            class="rounded-md border border-default bg-elevated/40 px-3 py-2"
+          >
+            <div class="flex items-center gap-2">
               <input
                 id="p-label"
-                v-model="form.variantLabel"
-                maxlength="40"
-                placeholder="Kosongkan jika tidak perlu"
-                class="flex-1 min-w-40 rounded-md border border-default bg-default px-3 py-1.5 text-sm"
+                v-model="form.isGlobal"
+                type="checkbox"
+                class="size-4 rounded border-default accent-primary cursor-pointer"
               >
-              <UButton
-                type="button"
-                size="xs"
-                variant="outline"
-                color="neutral"
-                @click="form.variantLabel = 'Global'"
-              >
-                Global
-              </UButton>
-              <UButton
-                type="button"
-                size="xs"
-                variant="outline"
-                color="neutral"
-                @click="form.variantLabel = 'Lokal'"
-              >
-                Lokal
-              </UButton>
-              <UButton
-                v-if="form.variantLabel"
-                type="button"
-                size="xs"
-                variant="ghost"
-                color="error"
-                @click="form.variantLabel = ''"
-              >
-                Hapus
-              </UButton>
+              <label
+                for="p-label"
+                class="text-sm"
+              >Varian Global (uncheck untuk Lokal)</label>
             </div>
             <p class="text-[11px] text-muted mt-1">
-              Akan tampil sebagai badge di halaman pembeli agar tidak tertukar.
+              Khusus produk Mobile Legends. Akan tampil sebagai badge di halaman pembeli agar tidak tertukar.
             </p>
           </div>
           <div class="flex items-center gap-2">

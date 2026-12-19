@@ -23,7 +23,7 @@ public record CreateProductCommand(
     int Stock,
     string? InputHint,
     string? InputPattern,
-    string? VariantLabel = null) : IRequest<ProductDto>;
+    bool? IsGlobal = null) : IRequest<ProductDto>;
 
 public class CreateProductCommandValidator : AbstractValidator<CreateProductCommand>
 {
@@ -36,7 +36,6 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
         RuleFor(x => x.BasePrice).GreaterThan(0);
         RuleFor(x => x.SellingPrice).GreaterThanOrEqualTo(x => x.BasePrice)
             .WithMessage("Harga jual harus lebih besar atau sama dengan harga modal.");
-        RuleFor(x => x.VariantLabel).MaximumLength(40);
     }
 }
 
@@ -68,7 +67,7 @@ public class CreateProductCommandHandler(
             Stock = request.Stock,
             InputHint = request.InputHint?.Trim(),
             InputPattern = request.InputPattern?.Trim(),
-            VariantLabel = request.VariantLabel?.Trim()
+            IsGlobal = request.IsGlobal
         };
 
         db.Products.Add(product);
