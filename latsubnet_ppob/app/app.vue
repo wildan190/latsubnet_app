@@ -24,7 +24,8 @@ useHead({
     { name: 'viewport', content: 'width=device-width, initial-scale=1' }
   ],
   link: [
-    { rel: 'icon', href: '/favicon.ico' }
+    { rel: 'icon', href: '/favicon.ico' },
+    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }
   ],
   htmlAttrs: {
     lang: 'id'
@@ -50,10 +51,13 @@ function handleLogout() {
           to="/"
           class="flex items-center gap-2 font-bold text-lg tracking-tight focus-visible:outline-3 outline-primary/25 rounded-md p-1 -ms-1"
         >
-          <UIcon
-            name="i-lucide-zap"
-            class="size-5 text-primary"
-          />
+          <img
+            src="/logo.png"
+            alt=""
+            width="28"
+            height="28"
+            class="size-7 rounded-lg shadow-sm"
+          >
           <span>Latsubnet PPOB</span>
         </NuxtLink>
 

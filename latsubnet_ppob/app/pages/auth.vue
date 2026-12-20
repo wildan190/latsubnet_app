@@ -56,12 +56,13 @@ async function handleSubmit() {
     <div class="w-full max-w-md space-y-5">
       <!-- Brand Header -->
       <div class="text-center space-y-2">
-        <div class="inline-flex size-12 items-center justify-center rounded-2xl bg-primary/15 text-primary ring-1 ring-primary/25 shadow-sm">
-          <UIcon
-            name="i-lucide-zap"
-            class="size-6"
-          />
-        </div>
+        <img
+          src="/logo.png"
+          alt="Latsubnet PPOB"
+          width="48"
+          height="48"
+          class="inline-block size-12 rounded-2xl shadow-sm"
+        >
         <h1 class="text-2xl font-bold tracking-tight">
           {{ mode === 'login' ? 'Selamat Datang Kembali' : 'Buat Akun Baru' }}
         </h1>
