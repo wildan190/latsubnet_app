@@ -72,7 +72,7 @@ public class CreateProductCommandHandler(
 
         db.Products.Add(product);
         await db.SaveChangesAsync(cancellationToken);
-        await cache.RemoveAsync(GetProductsQueryHandler.ActiveProductsCacheKey, cancellationToken);
+        await cache.RemoveAsync(GetProductsQueryHandler.ProductCatalogCacheKey, cancellationToken);
 
         return mapper.Map<ProductDto>(product);
     }

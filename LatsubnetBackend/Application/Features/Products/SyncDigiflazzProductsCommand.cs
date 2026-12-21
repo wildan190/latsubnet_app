@@ -121,7 +121,7 @@ public class SyncDigiflazzProductsCommandHandler(
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        await cache.RemoveAsync(GetProductsQueryHandler.ActiveProductsCacheKey, cancellationToken);
+        await cache.RemoveAsync(GetProductsQueryHandler.ProductCatalogCacheKey, cancellationToken);
 
         return new SyncProductsResult(inserted, updated, items.Count);
     }

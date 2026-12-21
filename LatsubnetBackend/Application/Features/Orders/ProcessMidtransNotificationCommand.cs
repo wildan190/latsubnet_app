@@ -140,7 +140,7 @@ public class ProcessMidtransNotificationCommandHandler(
             {
                 product.Stock -= 1;
                 product.UpdatedAt = DateTime.UtcNow;
-                await cache.RemoveAsync(GetProductsQueryHandler.ActiveProductsCacheKey, cancellationToken);
+                await cache.RemoveAsync(GetProductsQueryHandler.ProductCatalogCacheKey, cancellationToken);
             }
 
             db.TransactionLogs.Add(new TransactionLog

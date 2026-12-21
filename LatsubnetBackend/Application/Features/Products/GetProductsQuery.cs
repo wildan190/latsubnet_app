@@ -17,54 +17,49 @@ public class GetProductsQueryHandler(
     IRedisCacheService cache,
     IMapper mapper) : IRequestHandler<GetProductsQuery, List<ProductDto>>
 {
-    public const string ActiveProductsCacheKey = "ppob:products:active";
+    // Cache menyimpan SELURUH katalog produk (aktif + nonaktif). Filter
+    // (OnlyActive/Category/Search) diterapkan di memori menggunakan data cache,
+    // sehingga endpoint admin (?includeInactive=true) juga memakai cache ini
+    // dan tidak lagi men-scan tabel produk tiap kali dashboard dibuka.
+    public const string ProductCatalogCacheKey = "ppob:products:catalog";
 
     public async Task<List<ProductDto>> Handle(GetProductsQuery request, CancellationToken cancellationToken)
     {
-        List<ProductDto>? products = null;
+        var catalog = await cache.GetAsync<List<ProductDto>>(ProductCatalogCacheKey, cancellationToken);
 
-        if (request.OnlyActive && string.IsNullOrWhiteSpace(request.Category) && string.IsNullOrWhiteSpace(request.Search))
+        if (catalog is null)
         {
-            products = await cache.GetAsync<List<ProductDto>>(ActiveProductsCacheKey, cancellationToken);
-        }
-
-        if (products is null)
-        {
-            var query = db.Products.AsNoTracking().AsQueryable();
-
-            if (request.OnlyActive)
-            {
-                query = query.Where(p => p.IsActive);
-            }
-
-            if (!string.IsNullOrWhiteSpace(request.Category))
-            {
-                var cat = request.Category.Trim();
-                query = query.Where(p => p.Category == cat);
-            }
-
-            if (!string.IsNullOrWhiteSpace(request.Search))
-            {
-                var term = request.Search.Trim().ToLower();
-                query = query.Where(p =>
-                    p.Name.ToLower().Contains(term) ||
-                    p.BuyerSkuCode.ToLower().Contains(term) ||
-                    p.Category.ToLower().Contains(term));
-            }
-
-            var entities = await query
+            var entities = await db.Products.AsNoTracking()
                 .OrderBy(p => p.Category)
                 .ThenBy(p => p.SellingPrice)
                 .ToListAsync(cancellationToken);
 
-            products = mapper.Map<List<ProductDto>>(entities);
-
-            if (request.OnlyActive && string.IsNullOrWhiteSpace(request.Category) && string.IsNullOrWhiteSpace(request.Search))
-            {
-                await cache.SetAsync(ActiveProductsCacheKey, products, TimeSpan.FromMinutes(5), cancellationToken);
-            }
+            catalog = mapper.Map<List<ProductDto>>(entities);
+            await cache.SetAsync(ProductCatalogCacheKey, catalog, TimeSpan.FromMinutes(5), cancellationToken);
         }
 
-        return products;
+        IEnumerable<ProductDto> result = catalog;
+
+        if (request.OnlyActive)
+        {
+            result = result.Where(p => p.IsActive);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Category))
+        {
+            var cat = request.Category.Trim();
+            result = result.Where(p => p.Category == cat);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLower();
+            result = result.Where(p =>
+                p.Name.ToLower().Contains(term) ||
+                p.BuyerSkuCode.ToLower().Contains(term) ||
+                p.Category.ToLower().Contains(term));
+        }
+
+        return result.ToList();
     }
 }

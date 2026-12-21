@@ -14,6 +14,7 @@ const vouchers = ref<VoucherDto[]>([])
 const digiflazzBalance = ref<{ success: boolean, balance: number, message: string } | null>(null)
 
 const loading = ref(true)
+const balanceLoading = ref(false)
 const syncing = ref(false)
 const syncMarkup = ref(1500)
 const feedbackType = ref<'success' | 'error'>('success')
@@ -30,18 +31,16 @@ function handleFeedback(type: 'success' | 'error', message: string) {
 async function loadAll() {
   loading.value = true
   try {
-    const [prods, ords, lgs, bal, custs, vouchs] = await Promise.all([
+    const [prods, ords, lgs, custs, vouchs] = await Promise.all([
       apiFetch<ProductDto[]>('/products?includeInactive=true'),
       apiFetch<OrderDto[]>('/admin/orders'),
       apiFetch<TransactionLogDto[]>('/admin/logs?limit=50'),
-      apiFetch<{ success: boolean, balance: number, message: string }>('/admin/digiflazz-balance'),
       apiFetch<CustomerDto[]>('/admin/customers'),
       apiFetch<VoucherDto[]>('/vouchers')
     ])
     products.value = prods
     orders.value = ords
     logs.value = lgs
-    digiflazzBalance.value = bal
     customers.value = custs
     vouchers.value = vouchs
   } catch (err: unknown) {
@@ -49,6 +48,20 @@ async function loadAll() {
     handleFeedback('error', fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal memuat data admin. Silakan login ulang.')
   } finally {
     loading.value = false
+  }
+  // Saldo Digiflazz ditarik dari API eksternal (bisa lambat), jadi jangan
+  // memblokir tampilan data utama — muat terpisah setelah data inti tampil.
+  void loadDigiflazzBalance()
+}
+
+async function loadDigiflazzBalance() {
+  balanceLoading.value = true
+  try {
+    digiflazzBalance.value = await apiFetch<{ success: boolean, balance: number, message: string }>('/admin/digiflazz-balance')
+  } catch {
+    // Abaikan: kartu saldo mempertahankan status terakhir bila gagal.
+  } finally {
+    balanceLoading.value = false
   }
 }
 
@@ -187,7 +200,12 @@ function openCreateProduct() {
                 Saldo Akun Digiflazz
               </div>
               <div class="text-2xl font-bold text-primary mt-1">
-                {{ digiflazzBalance ? formatRupiah(digiflazzBalance.balance) : '-' }}
+                <span v-if="digiflazzBalance">{{ formatRupiah(digiflazzBalance.balance) }}</span>
+                <span
+                  v-else-if="balanceLoading"
+                  class="text-base text-muted"
+                >Memuat saldo…</span>
+                <span v-else>-</span>
               </div>
               <div class="text-xs text-muted mt-1">
                 {{ digiflazzBalance?.message }}

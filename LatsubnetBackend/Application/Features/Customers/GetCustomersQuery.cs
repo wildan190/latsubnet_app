@@ -17,7 +17,6 @@ public class GetCustomersQueryHandler(AppDbContext db)
             .Where(u => u.Role != "Admin")
             .ToListAsync(cancellationToken);
 
-        var userById = users.ToDictionary(u => u.Id);
         var aggregates = new Dictionary<string, CustomerAggregate>(StringComparer.OrdinalIgnoreCase);
         var keyByUserId = new Dictionary<Guid, string>();
 
@@ -35,16 +34,18 @@ public class GetCustomersQueryHandler(AppDbContext db)
                 UserId = user.Id,
                 FullName = user.FullName,
                 Email = key,
-                PhoneNumber = user.PhoneNumber,
+                UserPhone = user.PhoneNumber,
                 IsRegistered = true,
                 Balance = user.Balance
             };
             keyByUserId[user.Id] = key;
         }
 
-        // Riwayat order (guest & member) sebagai pelengkap data pelanggan
+        // Riwayat order (guest & member) sebagai pelengkap data pelanggan.
+        // Tidak memakai ORDER BY: agregasi (total order, total belanja, order
+        // terakhir) dihitung di memori dari kolom CreatedAt, sehingga MySQL
+        // tidak perlu filesort + random lookup ke seluruh tabel orders.
         var orders = await db.Orders.AsNoTracking()
-            .OrderByDescending(o => o.CreatedAt)
             .Select(o => new
             {
                 o.UserId,
@@ -94,9 +95,13 @@ public class GetCustomersQueryHandler(AppDbContext db)
                 aggregate.LastOrderAmount = order.Amount;
             }
 
-            if (string.IsNullOrWhiteSpace(aggregate.PhoneNumber) && !string.IsNullOrWhiteSpace(order.CustomerPhone))
+            // Simpan nomor HP dari order terbaru yang punya nomor (dipakai hanya
+            // bila akun terdaftar tidak memiliki nomor HP).
+            if (!string.IsNullOrWhiteSpace(order.CustomerPhone) &&
+                (aggregate.OrderPhoneAt is null || order.CreatedAt > aggregate.OrderPhoneAt.Value))
             {
-                aggregate.PhoneNumber = order.CustomerPhone;
+                aggregate.OrderPhone = order.CustomerPhone;
+                aggregate.OrderPhoneAt = order.CreatedAt;
             }
         }
 
@@ -108,7 +113,7 @@ public class GetCustomersQueryHandler(AppDbContext db)
                 a.UserId,
                 a.FullName,
                 a.Email,
-                a.PhoneNumber,
+                a.UserPhone ?? a.OrderPhone,
                 a.IsRegistered,
                 a.Balance,
                 a.TotalOrders,
@@ -126,7 +131,9 @@ public class GetCustomersQueryHandler(AppDbContext db)
         public Guid? UserId { get; set; }
         public string? FullName { get; set; }
         public string Email { get; set; } = string.Empty;
-        public string? PhoneNumber { get; set; }
+        public string? UserPhone { get; set; }
+        public string? OrderPhone { get; set; }
+        public DateTime? OrderPhoneAt { get; set; }
         public bool IsRegistered { get; set; }
         public decimal? Balance { get; set; }
         public int TotalOrders { get; set; }

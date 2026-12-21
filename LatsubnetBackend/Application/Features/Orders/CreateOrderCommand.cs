@@ -236,7 +236,7 @@ public class CreateOrderCommandHandler(
                     throw new InvalidOperationException("Stok produk di Digiflazz baru saja habis.");
                 }
 
-                await cache.RemoveAsync(GetProductsQueryHandler.ActiveProductsCacheKey, cancellationToken);
+                await cache.RemoveAsync(GetProductsQueryHandler.ProductCatalogCacheKey, cancellationToken);
             }
 
             var newBalance = await db.Users
@@ -332,7 +332,7 @@ public class CreateOrderCommandHandler(
             {
                 product.BasePrice = digiResult.Price.Value;
                 product.UpdatedAt = DateTime.UtcNow;
-                await cache.RemoveAsync(GetProductsQueryHandler.ActiveProductsCacheKey, cancellationToken);
+                await cache.RemoveAsync(GetProductsQueryHandler.ProductCatalogCacheKey, cancellationToken);
             }
         }
 

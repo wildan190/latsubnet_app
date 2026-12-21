@@ -45,7 +45,7 @@ internal static class OrderCompensationHelper
                     .SetProperty(p => p.Stock, p => p.Stock + 1)
                     .SetProperty(p => p.UpdatedAt, DateTime.UtcNow), cancellationToken);
 
-            await cache.RemoveAsync(GetProductsQueryHandler.ActiveProductsCacheKey, cancellationToken);
+            await cache.RemoveAsync(GetProductsQueryHandler.ProductCatalogCacheKey, cancellationToken);
         }
 
         if (order.UserId.HasValue)

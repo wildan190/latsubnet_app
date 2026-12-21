@@ -50,7 +50,7 @@ public class ApplyMarginCommandHandler(
                 .SetProperty(p => p.UpdatedAt, DateTime.UtcNow), cancellationToken);
         }
 
-        await cache.RemoveAsync(GetProductsQueryHandler.ActiveProductsCacheKey, cancellationToken);
+        await cache.RemoveAsync(GetProductsQueryHandler.ProductCatalogCacheKey, cancellationToken);
         return updated;
     }
 }
