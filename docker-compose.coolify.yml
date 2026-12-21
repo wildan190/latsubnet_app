@@ -59,9 +59,10 @@ services:
           memory: 96M
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      interval: 10s
+      interval: 30s
       timeout: 5s
       retries: 5
+      start_period: 40s
 
   redis:
     image: redis:7-alpine
@@ -85,9 +86,10 @@ services:
           memory: 24M
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
+      interval: 30s
       timeout: 3s
       retries: 5
+      start_period: 10s
 
   backend:
     image: ghcr.io/wildan190/latsubnet-backend:${IMAGE_TAG:-latest}

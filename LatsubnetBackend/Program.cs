@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -105,14 +106,24 @@ builder.Services.AddCors(options =>
 // MySQL EF Core ORM
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Server=localhost;Port=3306;Database=latsubnet_ppob;User=latsubnet;Password=latsubnet_pass;";
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 4, 0))));
+// AddDbContextPool: pakai ulang instance DbContext antar-request sehingga alokasi
+// & tekanan GC turun (baseline memori lebih ringan saat idle maupun saat ramai).
+builder.Services.AddDbContextPool<AppDbContext>(options =>
+    options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 4, 0))),
+    poolSize: 32);
 
 // Redis Distributed Cache
 var redisConnection = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
+var redisOptions = ConfigurationOptions.Parse(redisConnection);
+// Jangan bikin app gagal start bila Redis sempat down; batasi timeout agar
+// tidak menggantung, dan heartbeat ringan untuk menjaga koneksi tetap sehat.
+redisOptions.AbortOnConnectFail = false;
+redisOptions.ConnectTimeout = 5000;
+redisOptions.ConnectRetry = 2;
+redisOptions.KeepAlive = 30;
 builder.Services.AddStackExchangeRedisCache(options =>
 {
-    options.Configuration = redisConnection;
+    options.ConfigurationOptions = redisOptions;
     options.InstanceName = "LatsubnetPPOB:";
 });
 
