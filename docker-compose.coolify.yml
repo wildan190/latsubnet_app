@@ -3,11 +3,11 @@
 # =============================================================================
 # Image di-build di GitHub Actions (.github/workflows/docker-build.yml) lalu
 # di-push ke Docker Hub (sekalian ke GHCR sebagai cadangan):
-#   wildan190/latsubnet-backend:latest
-#   wildan190/latsubnet-frontend:latest
+#   wildanbelfiore/latsubnet-backend:latest
+#   wildanbelfiore/latsubnet-frontend:latest
 # Registry utama = Docker Hub karena jalur VPS -> ghcr.io (CDN Fastly) sering
 # gagal "connection reset by peer" saat menarik layer besar.
-# Nama namespace bisa diubah lewat env DOCKERHUB_USER (default: wildan190).
+# Nama namespace bisa diubah lewat env DOCKERHUB_USER (default: wildanbelfiore).
 # Coolify hanya melakukan `pull` + `up` — tidak ada proses compile .NET/Nuxt
 # di server, sehingga CPU/RAM server tetap hemat.
 #
@@ -97,7 +97,7 @@ services:
       start_period: 10s
 
   backend:
-    image: docker.io/${DOCKERHUB_USER:-wildan190}/latsubnet-backend:${IMAGE_TAG:-latest}
+    image: docker.io/${DOCKERHUB_USER:-wildanbelfiore}/latsubnet-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       mysql:
@@ -144,7 +144,7 @@ services:
           memory: 96M
 
   frontend:
-    image: docker.io/${DOCKERHUB_USER:-wildan190}/latsubnet-frontend:${IMAGE_TAG:-latest}
+    image: docker.io/${DOCKERHUB_USER:-wildanbelfiore}/latsubnet-frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       - backend

@@ -1,7 +1,7 @@
 name: Build & Push Docker Images (Docker Hub + GHCR)
 
 # Repository secrets yang dibutuhkan:
-#   DOCKERHUB_USERNAME : username / namespace Docker Hub (mis. wildan190)
+#   DOCKERHUB_USERNAME : username / namespace Docker Hub (mis. wildanbelfiore)
 #   DOCKERHUB_TOKEN    : Access Token Docker Hub (Account Settings ->
 #                        Personal access tokens, permission Read & Write)
 #   COOLIFY_WEBHOOK_URL, COOLIFY_API_TOKEN : untuk trigger deploy (job `deploy`)
