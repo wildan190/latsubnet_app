@@ -146,11 +146,14 @@ public class RequestOtpCommandHandler(
         string normalizedPhone,
         CancellationToken cancellationToken)
     {
-        var legacyVariants = IndonesiaPhoneNumber.LegacyVariants(normalizedPhone);
+        var internationalPhone = $"+{normalizedPhone}";
+        var nationalPhone = $"0{normalizedPhone[2..]}";
         return await db.Users
             .Where(user =>
                 user.PhoneNumberNormalized == normalizedPhone ||
-                (user.PhoneNumber != null && legacyVariants.Contains(user.PhoneNumber)))
+                user.PhoneNumber == internationalPhone ||
+                user.PhoneNumber == normalizedPhone ||
+                user.PhoneNumber == nationalPhone)
             .ToListAsync(cancellationToken);
     }
 
