@@ -15,7 +15,7 @@ services:
       - --innodb-buffer-pool-chunk-size=32M
       - --innodb-log-buffer-size=8M
       - --innodb-flush-log-at-trx-commit=2
-      - --max-connections=30
+      - --max-connections=50
       - --thread-cache-size=4
       - --table-open-cache=64
       - --tmp-table-size=16M
@@ -82,7 +82,9 @@ services:
     ports:
       - "${BACKEND_PORT:-5001}:8080"
     environment:
-      ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-latsubnet_ppob};User=${MYSQL_USER:-latsubnet};Password=${MYSQL_PASSWORD:-latsubnet_pass};
+      # MaximumPoolSize dijaga di bawah --max-connections MySQL (50) agar pool klien
+      # tidak melampaui kapasitas server -> mencegah error "Too many connections".
+      ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-latsubnet_ppob};User=${MYSQL_USER:-latsubnet};Password=${MYSQL_PASSWORD:-latsubnet_pass};MaximumPoolSize=40;MinimumPoolSize=2;ConnectionIdleTimeout=60;
       ConnectionStrings__Redis: redis:6379
       Jwt__Key: ${Jwt__Key:-SuperSecretLatsubnetJwtSigningKey_ChangeInProduction_AtLeast32Chars!}
       Jwt__Issuer: ${Jwt__Issuer:-LatsubnetPPOB}

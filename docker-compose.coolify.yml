@@ -9,9 +9,11 @@
 # di server, sehingga CPU/RAM server tetap hemat.
 #
 # Profil memori: LEAN (VPS berbagi / banyak project lain).
-#   - Batas total container = 192M + 144M + 192M + 48M = 576 MB
+#   - Batas total container = 320M (mysql) + 48M (redis) + 256M (backend) + 144M (frontend) = 768 MB
 #   - MySQL buffer-pool, heap .NET, dan heap Node sengaja dikecilkan.
-#   - Untuk lebih hemat lagi: turunkan MYSQL innoDB buffer-pool ke 32M.
+#   - MySQL dinaikkan 192M -> 320M: under-provisioning memicu OOM / "server has gone away"
+#     dan "Too many connections" saat beban login (pool klien default 100 >> max-connections server).
+#   - Untuk lebih hemat lagi: turunkan MYSQL innoDB buffer-pool ke 48M.
 #
 # Cara pasang di Coolify:
 #   1. New Resource -> Docker Compose (deploy dari Git repo wildan190/latsubnet_app)
@@ -35,15 +37,15 @@ services:
       MYSQL_USER: ${MYSQL_USER:-latsubnet}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-latsubnet_pass}
     # Tuning agresif untuk VPS RAM rendah (lihat scripts/vps-swap-setup.sh)
-    # buffer-pool 48M: cukup untuk skala data PPOB; turunkan ke 32M bila perlu.
+    # buffer-pool 96M & max-connections 50: cukup untuk login + transaksi PPOB.
     command:
-      - --innodb-buffer-pool-size=48M
-      - --innodb-buffer-pool-chunk-size=16M
+      - --innodb-buffer-pool-size=96M
+      - --innodb-buffer-pool-chunk-size=32M
       - --innodb-log-buffer-size=8M
       - --innodb-flush-log-at-trx-commit=2
-      - --max-connections=20
-      - --thread-cache-size=4
-      - --table-open-cache=64
+      - --max-connections=50
+      - --thread-cache-size=8
+      - --table-open-cache=128
       - --tmp-table-size=8M
       - --max-heap-table-size=8M
       - --performance-schema=OFF
@@ -54,9 +56,9 @@ services:
       resources:
         limits:
           cpus: "0.40"
-          memory: 192M
+          memory: 320M
         reservations:
-          memory: 96M
+          memory: 160M
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 30s
@@ -103,7 +105,9 @@ services:
     expose:
       - "8080"
     environment:
-      ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-latsubnet_ppob};User=${MYSQL_USER:-latsubnet};Password=${MYSQL_PASSWORD:-latsubnet_pass};
+      # MaximumPoolSize dijaga di bawah --max-connections MySQL (50) agar pool klien
+      # tidak melampaui kapasitas server -> mencegah error "Too many connections".
+      ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-latsubnet_ppob};User=${MYSQL_USER:-latsubnet};Password=${MYSQL_PASSWORD:-latsubnet_pass};MaximumPoolSize=40;MinimumPoolSize=2;ConnectionIdleTimeout=60;
       ConnectionStrings__Redis: redis:6379
       Jwt__Key: ${Jwt__Key:-SuperSecretLatsubnetJwtSigningKey_ChangeInProduction_AtLeast32Chars!}
       Jwt__Issuer: ${Jwt__Issuer:-LatsubnetPPOB}
@@ -123,7 +127,7 @@ services:
       App__PublicBaseUrl: ${App__PublicBaseUrl:-https://api-latsubnet.phoenixtech.web.id}
       App__FrontendUrl: ${App__FrontendUrl:-https://app.latsubnet.com}
       # Batasi heap .NET + agresif kembalikan memori ke OS (VPS RAM kecil)
-      DOTNET_GCHeapHardLimit: "0xA000000"   # 160 MB (dari 192 MB)
+      DOTNET_GCHeapHardLimit: "0xC000000"   # 192 MB (container dinaikkan 192M -> 256M)
       DOTNET_GCServer: "0"
       DOTNET_GCConserveMemory: "9"
       DOTNET_TieredPGO: "0"
@@ -132,9 +136,9 @@ services:
       resources:
         limits:
           cpus: "0.50"
-          memory: 192M
+          memory: 256M
         reservations:
-          memory: 64M
+          memory: 96M
 
   frontend:
     image: ghcr.io/wildan190/latsubnet-frontend:${IMAGE_TAG:-latest}
