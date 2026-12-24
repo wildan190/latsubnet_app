@@ -40,8 +40,8 @@ public class CreateOrderCommandValidator : AbstractValidator<CreateOrderCommand>
             .WithMessage("Format email tidak valid.");
 
         RuleFor(x => x.CustomerPhone)
-            .Must(phone => IndonesiaPhoneNumber.TryNormalize(phone, out _, out _))
-            .WithMessage("Nomor WhatsApp Indonesia wajib diisi dan harus valid.");
+            .Must(phone => WhatsAppPhoneNumber.TryNormalize(phone, out _))
+            .WithMessage("Nomor WhatsApp dari Indonesia, Malaysia, Yaman, Arab Saudi, atau Mesir wajib diisi dan harus valid.");
 
         RuleFor(x => x.PaymentMethod)
             .NotEmpty()
@@ -60,11 +60,11 @@ public class CreateOrderCommandHandler(
 {
     public async Task<OrderDto> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
     {
-        if (!IndonesiaPhoneNumber.TryNormalize(request.CustomerPhone, out var normalizedCustomerPhone, out _))
+        if (!WhatsAppPhoneNumber.TryNormalize(request.CustomerPhone, out var normalizedCustomerPhone))
         {
             throw new ValidationException(
                 [new FluentValidation.Results.ValidationFailure(nameof(request.CustomerPhone),
-                    "Nomor WhatsApp Indonesia wajib diisi dan harus valid.")]);
+                    "Nomor WhatsApp dari Indonesia, Malaysia, Yaman, Arab Saudi, atau Mesir wajib diisi dan harus valid.")]);
         }
 
         var method = request.PaymentMethod.Trim().ToUpperInvariant();

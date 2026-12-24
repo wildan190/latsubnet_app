@@ -22,8 +22,8 @@ public class RequestOtpCommandValidator : AbstractValidator<RequestOtpCommand>
     public RequestOtpCommandValidator()
     {
         RuleFor(x => x.PhoneNumber)
-            .Must(phone => IndonesiaPhoneNumber.TryNormalize(phone, out _, out _))
-            .WithMessage("Masukkan nomor WhatsApp Indonesia yang valid.");
+            .Must(phone => WhatsAppPhoneNumber.TryNormalize(phone, out _))
+            .WithMessage("Masukkan nomor WhatsApp yang valid dari Indonesia, Malaysia, Yaman, Arab Saudi, atau Mesir.");
 
         RuleFor(x => x.Mode)
             .Must(mode => mode is "login" or "register")
@@ -50,9 +50,9 @@ public class RequestOtpCommandHandler(
         RequestOtpCommand request,
         CancellationToken cancellationToken)
     {
-        if (!IndonesiaPhoneNumber.TryNormalize(request.PhoneNumber, out var phone, out var mobileNumber))
+        if (!WhatsAppPhoneNumber.TryNormalize(request.PhoneNumber, out var phone))
         {
-            throw new InvalidOperationException("Masukkan nomor WhatsApp Indonesia yang valid.");
+            throw new InvalidOperationException("Masukkan nomor WhatsApp yang valid dari Indonesia, Malaysia, Yaman, Arab Saudi, atau Mesir.");
         }
 
         var isRegister = request.Mode == "register";
@@ -123,7 +123,7 @@ public class RequestOtpCommandHandler(
         {
             if (eligible)
             {
-                await otpSender.SendOtpAsync(mobileNumber, code, cancellationToken);
+                await otpSender.SendOtpAsync(phone, code, cancellationToken);
             }
         }
         catch (Exception exception) when (
@@ -146,13 +146,15 @@ public class RequestOtpCommandHandler(
         string normalizedPhone,
         CancellationToken cancellationToken)
     {
-        var internationalPhone = $"+{normalizedPhone}";
-        var nationalPhone = $"0{normalizedPhone[2..]}";
+        var legacyVariants = WhatsAppPhoneNumber.LegacyVariants(normalizedPhone);
+        var internationalPhone = legacyVariants[0];
+        var normalizedLegacyPhone = legacyVariants[1];
+        var nationalPhone = legacyVariants[2];
         return await db.Users
             .Where(user =>
                 user.PhoneNumberNormalized == normalizedPhone ||
                 user.PhoneNumber == internationalPhone ||
-                user.PhoneNumber == normalizedPhone ||
+                user.PhoneNumber == normalizedLegacyPhone ||
                 user.PhoneNumber == nationalPhone)
             .ToListAsync(cancellationToken);
     }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { OrderDto, ProductDto, VoucherValidationDto, WebhookConfigDto } from '~/composables/useApi'
 import { classifyPackageSeries, formatRupiah, getCategoryIcon, getVariantBadgeColor, getVariantLabelText, isOperatorProduct } from '~/composables/useApi'
+import { splitInternationalWhatsAppNumber, supportedWhatsAppCountries, toInternationalWhatsAppNumber } from '~/utils/whatsappPhone'
 
 const { apiFetch } = useApi()
 const { user, isAuthenticated, refreshProfile } = useAuth()
@@ -21,6 +22,7 @@ const customerNo = ref('')
 const gameUserId = ref('')
 const gameZoneId = ref('')
 const customerEmail = ref('')
+const customerPhoneCountryCode = ref('62')
 const customerPhone = ref('')
 const paymentMethod = ref<'WALLET' | 'QRIS' | 'BCA_VA' | 'BNI_VA' | 'BRI_VA' | 'GOPAY' | 'SHOPEEPAY'>('QRIS')
 const submitting = ref(false)
@@ -257,7 +259,13 @@ onMounted(async () => {
     customerEmail.value = user.value.email ?? ''
   }
   if (user.value?.phoneNumber) {
-    customerPhone.value = user.value.phoneNumber
+    const parsedPhone = splitInternationalWhatsAppNumber(user.value.phoneNumber)
+    if (parsedPhone) {
+      customerPhoneCountryCode.value = parsedPhone.callingCode
+      customerPhone.value = parsedPhone.localNumber
+    } else {
+      customerPhone.value = user.value.phoneNumber
+    }
   }
 
   try {
@@ -283,6 +291,15 @@ async function submitOrder() {
     return
   }
 
+  const internationalCustomerPhone = toInternationalWhatsAppNumber(
+    customerPhoneCountryCode.value,
+    customerPhone.value
+  )
+  if (!internationalCustomerPhone) {
+    submitError.value = 'Masukkan nomor WhatsApp yang valid.'
+    return
+  }
+
   submitError.value = ''
   submitting.value = true
   try {
@@ -292,7 +309,7 @@ async function submitOrder() {
         productId: selectedProduct.value.id,
         customerNo: resolvedCustomerNo.value,
         customerEmail: customerEmail.value.trim() || null,
-        customerPhone: customerPhone.value.trim(),
+        customerPhone: internationalCustomerPhone,
         paymentMethod: effectivePaymentMethod.value,
         voucherCode: effectivePaymentMethod.value === 'WALLET' && voucherApplied.value?.valid
           ? voucherApplied.value.code
@@ -795,21 +812,36 @@ async function submitOrder() {
               >
                 Nomor WhatsApp (Wajib)
               </label>
-              <input
-                id="customer-phone"
-                v-model="customerPhone"
-                name="customerPhone"
-                type="tel"
-                inputmode="tel"
-                required
-                autocomplete="tel"
-                pattern="(\+?62|0)8[0-9]{7,12}"
-                maxlength="16"
-                placeholder="081234567890 atau 6281234567890"
-                class="ppob-input w-full rounded-md border border-default bg-default px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              >
+              <div class="flex gap-2">
+                <select
+                  v-model="customerPhoneCountryCode"
+                  aria-label="Kode negara WhatsApp"
+                  class="rounded-md border border-default bg-default px-2 py-2 text-sm"
+                  required
+                >
+                  <option
+                    v-for="country in supportedWhatsAppCountries"
+                    :key="country.callingCode"
+                    :value="country.callingCode"
+                  >
+                    {{ country.name }} (+{{ country.callingCode }})
+                  </option>
+                </select>
+                <input
+                  id="customer-phone"
+                  v-model="customerPhone"
+                  name="customerPhone"
+                  type="tel"
+                  inputmode="tel"
+                  required
+                  autocomplete="tel-national"
+                  maxlength="16"
+                  placeholder="Nomor lokal, contoh 0812..."
+                  class="ppob-input min-w-0 flex-1 rounded-md border border-default bg-default px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+              </div>
               <p class="mt-1 text-[11px] text-muted">
-                Gunakan nomor WhatsApp Indonesia yang aktif.
+                Pilih negara, lalu masukkan nomor lokal. Boleh diawali 0.
               </p>
             </div>
 

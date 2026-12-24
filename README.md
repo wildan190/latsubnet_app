@@ -135,6 +135,8 @@ Fazzpass__GatewayKey=gateway-key-whatsapp-fazzpass
 
 # Nomor WhatsApp admin awal (akun dibuat saat database belum punya admin)
 SeedAdmin__PhoneNumber=+62xxxxxxxxxxx
+# Opsional: password awal/reset admin, simpan hanya di secret/environment server
+SeedAdmin__Password=
 
 # Mode sandbox simulator (true = tidak perlu API key asli)
 USE_SANDBOX_SIMULATOR=true
@@ -162,7 +164,7 @@ Backend akan:
 - Seed admin awal hanya jika `SeedAdmin__PhoneNumber` diisi, serta sinkronisasi produk awal
 - Berjalan di `http://localhost:5000`
 
-Login/daftar menggunakan OTP WhatsApp melalui FazzPass. Isi merchant key dan gateway key untuk gateway WhatsApp FazzPass di environment server; jangan commit key ke repo.
+Admin dapat masuk dengan `admin@latsubnet.id` dan password yang tersimpan dalam bentuk hash. `SeedAdmin__Password` dapat digunakan untuk mengatur atau mereset password admin saat startup; untuk mengaktifkan/memulihkan nomor WhatsApp admin, atur juga `SeedAdmin__PhoneNumber`. Login/daftar pelanggan menggunakan OTP WhatsApp melalui FazzPass. Nomor OTP dan checkout mendukung Indonesia, Malaysia, Yaman, Arab Saudi, dan Mesir; pengiriman OTP tetap bergantung pada negara yang didukung oleh gateway FazzPass.
 
 ### 5. Jalankan Frontend
 
@@ -248,7 +250,7 @@ SeedAdmin__PhoneNumber=+62xxxxxxxxxxx
 IMAGE_TAG=latest
 ```
 
-Nomor pembeli dapat dimasukkan dengan awalan `08`, `62`, atau `+62`; backend menormalisasikannya sebelum mengirim OTP.
+Pelanggan memilih negara (Indonesia, Malaysia, Yaman, Arab Saudi, atau Mesir) lalu memasukkan nomor lokal; backend menormalisasikannya ke format internasional sebelum menyimpan atau mengirim OTP.
 
 Jika database sudah berisi admin demo lama `admin@latsubnet.id` dengan nomor placeholder `081234567890`, akun itu dinonaktifkan sampai `SeedAdmin__PhoneNumber` disetel. Jika admin lama memakai nomor lain, perbarui nomornya ke nomor WhatsApp yang Anda kuasai sebelum login.
 
@@ -265,7 +267,7 @@ Jika salah satu secret kosong, job deploy otomatis di-skip (build tetap jalan).
 
 ## Akun Awal
 
-Autentikasi tidak lagi memakai email/password. Untuk membuat admin awal pada database baru, isi `SeedAdmin__PhoneNumber` dengan nomor WhatsApp yang Anda kuasai. Pengguna lain dapat membuat akun lewat halaman daftar dengan nama dan nomor WhatsApp.
+Admin dapat masuk dengan email/password melalui pilihan **Masuk Admin**; pelanggan masuk dan mendaftar dengan OTP WhatsApp. Untuk membuat admin awal pada database baru, isi `SeedAdmin__PhoneNumber` dan, bila perlu, `SeedAdmin__Password` di environment server. Untuk mengganti password admin yang sudah ada, set `SeedAdmin__Password` di environment server. Password disimpan sebagai hash BCrypt; jangan memasukkannya ke source control.
 
 ---
 

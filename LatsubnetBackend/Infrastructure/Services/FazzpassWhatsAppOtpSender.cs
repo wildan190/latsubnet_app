@@ -14,7 +14,7 @@ public class FazzpassWhatsAppOtpSender(
     private static readonly Uri BaseUri = new("https://api.fazpass.com");
 
     public async Task SendOtpAsync(
-        string mobileNumber,
+        string internationalPhoneNumber,
         string otp,
         CancellationToken cancellationToken = default)
     {
@@ -29,7 +29,7 @@ public class FazzpassWhatsAppOtpSender(
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", merchantKey);
         request.Content = JsonContent.Create(new
         {
-            phone = $"62{mobileNumber}",
+            phone = internationalPhoneNumber,
             otp,
             gateway_key = gatewayKey
         });

@@ -12,8 +12,18 @@ namespace LatsubnetBackend.Controllers;
 [Route("api/[controller]")]
 public class AuthController(IMediator mediator) : ControllerBase
 {
+    public record AdminLoginRequest(string Email, string Password);
     public record SendOtpRequest(string PhoneNumber, string Mode, string? FullName = null);
     public record VerifyOtpRequest(Guid ChallengeId, string Code);
+
+    [HttpPost("admin/login")]
+    [EnableRateLimiting("Auth")]
+    [ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<AuthResponseDto>> LoginAdmin([FromBody] AdminLoginRequest request, CancellationToken ct)
+    {
+        var result = await mediator.Send(new AdminPasswordLoginCommand(request.Email, request.Password), ct);
+        return Ok(result);
+    }
 
     [HttpPost("otp/send")]
     [EnableRateLimiting("OtpSend")]

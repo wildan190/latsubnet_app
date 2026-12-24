@@ -12,25 +12,36 @@ public static class DbSeeder
         IDigiflazzService? digiflazzService = null,
         ILogger? logger = null,
         string? seedAdminPhoneNumber = null,
+        string? seedAdminPassword = null,
         CancellationToken cancellationToken = default)
     {
         var seededAdmin = await db.Users.FirstOrDefaultAsync(
             user => user.Email == "admin@latsubnet.id" && user.Role == "Admin",
             cancellationToken);
+        var adminPasswordChanged = seededAdmin is not null &&
+            !string.IsNullOrWhiteSpace(seedAdminPassword) &&
+            (string.IsNullOrWhiteSpace(seededAdmin.PasswordHash) ||
+             !BCrypt.Net.BCrypt.Verify(seedAdminPassword, seededAdmin.PasswordHash));
+        if (adminPasswordChanged)
+        {
+            seededAdmin!.PasswordHash = BCrypt.Net.BCrypt.HashPassword(seedAdminPassword!);
+        }
 
         if (!string.IsNullOrWhiteSpace(seedAdminPhoneNumber))
         {
-            if (!IndonesiaPhoneNumber.TryNormalize(seedAdminPhoneNumber, out var normalizedPhone, out _))
+            if (!WhatsAppPhoneNumber.TryNormalize(seedAdminPhoneNumber, out var normalizedPhone))
             {
-                throw new InvalidOperationException("SeedAdmin:PhoneNumber harus nomor WhatsApp Indonesia yang valid.");
+                throw new InvalidOperationException("SeedAdmin:PhoneNumber harus nomor WhatsApp yang valid dari negara yang didukung.");
             }
 
-            var phoneVariants = IndonesiaPhoneNumber.LegacyVariants(normalizedPhone);
+            var phoneVariants = WhatsAppPhoneNumber.LegacyVariants(normalizedPhone);
             var phoneIsAlreadyAssigned = await db.Users.AnyAsync(
                 user =>
                     user.Id != (seededAdmin == null ? Guid.Empty : seededAdmin.Id) &&
                     (user.PhoneNumberNormalized == normalizedPhone ||
-                     (user.PhoneNumber != null && phoneVariants.Contains(user.PhoneNumber))),
+                     user.PhoneNumber == phoneVariants[0] ||
+                     user.PhoneNumber == phoneVariants[1] ||
+                     user.PhoneNumber == phoneVariants[2]),
                 cancellationToken);
             if (phoneIsAlreadyAssigned)
             {
@@ -43,6 +54,9 @@ public static class DbSeeder
                 {
                     FullName = "Admin Latsubnet",
                     Email = "admin@latsubnet.id",
+                    PasswordHash = string.IsNullOrWhiteSpace(seedAdminPassword)
+                        ? null
+                        : BCrypt.Net.BCrypt.HashPassword(seedAdminPassword),
                     PhoneNumber = $"+{normalizedPhone}",
                     PhoneNumberNormalized = normalizedPhone,
                     Role = "Admin",
@@ -72,6 +86,11 @@ public static class DbSeeder
         {
             logger?.LogWarning(
                 "No admin account was seeded. Configure SeedAdmin:PhoneNumber to create one.");
+        }
+
+        if (adminPasswordChanged)
+        {
+            await db.SaveChangesAsync(cancellationToken);
         }
 
         // Katalog & stok diambil langsung dari Digiflazz (bukan produk lokal manual)

@@ -117,6 +117,7 @@ services:
       Jwt__Audience: ${Jwt__Audience:-LatsubnetPPOBUsers}
       Jwt__ExpiryMinutes: ${Jwt__ExpiryMinutes:-1440}
       SeedAdmin__PhoneNumber: ${SeedAdmin__PhoneNumber:-}
+      SeedAdmin__Password: ${SeedAdmin__Password:-}
       Fazzpass__MerchantKey: ${Fazzpass__MerchantKey:-}
       Fazzpass__GatewayKey: ${Fazzpass__GatewayKey:-}
       Digiflazz__Username: ${Digiflazz__Username:-your_digiflazz_username}

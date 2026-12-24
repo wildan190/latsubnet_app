@@ -346,7 +346,8 @@ using (var scope = app.Services.CreateScope())
             db,
             digiflazzService,
             logger,
-            builder.Configuration["SeedAdmin:PhoneNumber"]);
+            builder.Configuration["SeedAdmin:PhoneNumber"],
+            builder.Configuration["SeedAdmin:Password"]);
         logger.LogInformation("Database migrated and seeded successfully.");
     }
     catch (Exception ex)
