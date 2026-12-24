@@ -54,7 +54,7 @@ builder.Services.AddOpenApi(options =>
             REST API Marketplace PPOB (Pulsa, Paket Data, Token PLN, Top-Up Game, dan Tagihan Pascabayar) dengan arsitektur CQRS (MediatR + FluentValidation + Mapster + MySQL + Redis).
 
             ### Alur Transaksi (Wallet + DB Transaction)
-            1. **Auth (`POST /api/auth/register` / `POST /api/auth/login`)**: Dapatkan JWT Bearer token.
+            1. **Auth (`POST /api/auth/otp/send` / `POST /api/auth/otp/verify`)**: Verifikasi nomor WhatsApp dan dapatkan JWT Bearer token.
             2. **Top-Up Saldo (`POST /api/wallet/topup`)**: Buyer membuat tagihan top-up saldo via Midtrans Snap (`TOPUP-...`).
             3. **Settlement Top-Up (`POST /api/webhooks/midtrans`)**: Webhook Midtrans memverifikasi SHA-512 signature lalu mengkredit `User.Balance` secara atomik di dalam `BeginTransactionAsync`.
             4. **Pembelian Produk (`POST /api/orders`)**: Wajib login (`Bearer`). Saldo user dipotong atomik di dalam `BeginTransactionAsync` (`Balance >= Amount`), stok dicek, lalu transaksi diteruskan ke Digiflazz (`max_price` = harga jual, dan `BasePrice` dicatat sesuai harga aktual Digiflazz).
@@ -80,7 +80,7 @@ builder.Services.AddOpenApi(options =>
             Type = Microsoft.OpenApi.SecuritySchemeType.Http,
             Scheme = "bearer",
             BearerFormat = "JWT",
-            Description = "Masukkan JWT token dari endpoint /api/auth/login"
+            Description = "Masukkan JWT token dari endpoint /api/auth/otp/verify"
         };
         document.Components.SecuritySchemes["ApiKey"] = new Microsoft.OpenApi.OpenApiSecurityScheme
         {
@@ -237,6 +237,18 @@ builder.Services.AddRateLimiter(options =>
         o.Window = TimeSpan.FromMinutes(1);
         o.QueueLimit = 0;
     });
+    options.AddFixedWindowLimiter("OtpSend", o =>
+    {
+        o.PermitLimit = 3;
+        o.Window = TimeSpan.FromMinutes(10);
+        o.QueueLimit = 0;
+    });
+    options.AddFixedWindowLimiter("OtpVerify", o =>
+    {
+        o.PermitLimit = 10;
+        o.Window = TimeSpan.FromMinutes(1);
+        o.QueueLimit = 0;
+    });
     options.AddFixedWindowLimiter("Inquiry", o =>
     {
         o.PermitLimit = 30;
@@ -265,6 +277,15 @@ builder.Services.AddHttpClient<IMidtransService, MidtransService>()
     {
         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
     });
+builder.Services.AddHttpClient<MessageCentralWhatsAppOtpSender>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddHttpClient<FazzpassWhatsAppOtpSender>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddTransient<IWhatsAppOtpSender, MessageCentralQuotaFallbackOtpSender>();
 // Webhook callback ke partner (timeout pendek agar tidak menahan request order terlalu lama).
 builder.Services.AddHttpClient<IPartnerWebhookService, PartnerWebhookService>()
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
@@ -322,7 +343,11 @@ using (var scope = app.Services.CreateScope())
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var digiflazzService = scope.ServiceProvider.GetRequiredService<IDigiflazzService>();
         await db.Database.MigrateAsync();
-        await DbSeeder.SeedAsync(db, digiflazzService, logger);
+        await DbSeeder.SeedAsync(
+            db,
+            digiflazzService,
+            logger,
+            builder.Configuration["SeedAdmin:PhoneNumber"]);
         logger.LogInformation("Database migrated and seeded successfully.");
     }
     catch (Exception ex)

@@ -1,4 +1,5 @@
 using FluentValidation;
+using LatsubnetBackend.Application.Common.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LatsubnetBackend.Middleware;
@@ -33,6 +34,17 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
             {
                 Status = StatusCodes.Status401Unauthorized,
                 Title = "Tidak diizinkan",
+                Detail = ex.Message
+            });
+        }
+        catch (ExternalServiceException ex)
+        {
+            logger.LogWarning(ex, "External authentication provider request failed.");
+            context.Response.StatusCode = StatusCodes.Status502BadGateway;
+            await context.Response.WriteAsJsonAsync(new ProblemDetails
+            {
+                Status = StatusCodes.Status502BadGateway,
+                Title = "Layanan OTP tidak tersedia",
                 Detail = ex.Message
             });
         }

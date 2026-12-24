@@ -19,7 +19,7 @@ public interface IMidtransService
         string orderCode,
         decimal amount,
         string productName,
-        string customerEmail,
+        string? customerEmail,
         string? customerPhone,
         string paymentMethod,
         string notificationUrl,

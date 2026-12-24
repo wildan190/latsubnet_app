@@ -22,7 +22,12 @@ public class GetCustomersQueryHandler(AppDbContext db)
 
         foreach (var user in users)
         {
-            var key = user.Email.Trim().ToLowerInvariant();
+            var key = user.Email?.Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(key))
+            {
+                key = $"user:{user.Id}";
+            }
+
             if (aggregates.ContainsKey(key))
             {
                 continue;
@@ -33,7 +38,7 @@ public class GetCustomersQueryHandler(AppDbContext db)
                 Key = key,
                 UserId = user.Id,
                 FullName = user.FullName,
-                Email = key,
+                Email = user.Email ?? string.Empty,
                 UserPhone = user.PhoneNumber,
                 IsRegistered = true,
                 Balance = user.Balance
@@ -75,7 +80,7 @@ public class GetCustomersQueryHandler(AppDbContext db)
                 aggregate = new CustomerAggregate
                 {
                     Key = key,
-                    Email = key,
+                    Email = order.CustomerEmail ?? string.Empty,
                     IsRegistered = order.UserId.HasValue
                 };
                 aggregates[key] = aggregate;

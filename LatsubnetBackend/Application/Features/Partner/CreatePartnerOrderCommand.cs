@@ -135,7 +135,7 @@ public class CreatePartnerOrderCommandHandler(
             ProductName = product.Name,
             CustomerNo = customerNo,
             CustomerEmail = string.IsNullOrWhiteSpace(request.CustomerEmail)
-                ? partner.Email
+                ? partner.Email ?? string.Empty
                 : request.CustomerEmail.Trim().ToLowerInvariant(),
             CustomerPhone = string.IsNullOrWhiteSpace(request.CustomerPhone) ? partner.PhoneNumber : request.CustomerPhone.Trim(),
             BasePrice = basePrice,

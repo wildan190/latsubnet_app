@@ -27,7 +27,7 @@ public class GetPartnersQueryHandler(AppDbContext db) : IRequestHandler<GetPartn
             .Select(u => new PartnerDto(
                 u.Id,
                 u.FullName,
-                u.Email,
+                u.Email ?? string.Empty,
                 u.IsActive,
                 u.ApiKeys.Count(k => k.IsActive),
                 u.ApiKeys.Max(k => (DateTime?)k.LastUsedAt),

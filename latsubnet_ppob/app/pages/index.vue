@@ -254,7 +254,7 @@ function scrollToCheckout() {
 
 onMounted(async () => {
   if (user.value?.email) {
-    customerEmail.value = user.value.email
+    customerEmail.value = user.value.email ?? ''
   }
   if (user.value?.phoneNumber) {
     customerPhone.value = user.value.phoneNumber

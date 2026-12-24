@@ -1,47 +1,64 @@
 <script setup lang="ts">
-import type { AuthResponseDto } from '~/composables/useAuth'
+import type { AuthResponseDto, OtpChallengeDto } from '~/composables/useAuth'
 
 const { apiFetch } = useApi()
 const { setSession } = useAuth()
 
 const mode = ref<'login' | 'register'>('login')
 const fullName = ref('')
-const email = ref('')
-const password = ref('')
 const phoneNumber = ref('')
-const showPassword = ref(false)
+const otpCode = ref('')
+const challengeId = ref<string | null>(null)
+const resendSeconds = ref(0)
 const loading = ref(false)
 const errorMsg = ref('')
+const infoMsg = ref('')
+
+let resendTimer: ReturnType<typeof setInterval> | undefined
+
+function clearResendTimer() {
+  if (resendTimer) {
+    clearInterval(resendTimer)
+    resendTimer = undefined
+  }
+  resendSeconds.value = 0
+}
+
+function startResendTimer() {
+  clearResendTimer()
+  resendSeconds.value = 60
+  resendTimer = setInterval(() => {
+    resendSeconds.value -= 1
+    if (resendSeconds.value <= 0) clearResendTimer()
+  }, 1000)
+}
 
 function switchMode(next: 'login' | 'register') {
   mode.value = next
   errorMsg.value = ''
+  infoMsg.value = ''
+  challengeId.value = null
+  otpCode.value = ''
+  clearResendTimer()
 }
 
-async function handleSubmit() {
+async function requestOtp() {
   errorMsg.value = ''
+  infoMsg.value = ''
   loading.value = true
   try {
-    if (mode.value === 'login') {
-      const res = await apiFetch<AuthResponseDto>('/auth/login', {
-        method: 'POST',
-        body: { email: email.value, password: password.value }
-      })
-      setSession(res)
-      await navigateTo(res.user.role === 'Admin' ? '/admin' : '/')
-    } else {
-      const res = await apiFetch<AuthResponseDto>('/auth/register', {
-        method: 'POST',
-        body: {
-          fullName: fullName.value,
-          email: email.value,
-          password: password.value,
-          phoneNumber: phoneNumber.value || null
-        }
-      })
-      setSession(res)
-      await navigateTo('/')
-    }
+    const challenge = await apiFetch<OtpChallengeDto>('/auth/otp/send', {
+      method: 'POST',
+      body: {
+        phoneNumber: phoneNumber.value,
+        mode: mode.value,
+        fullName: mode.value === 'register' ? fullName.value : null
+      }
+    })
+    challengeId.value = challenge.challengeId
+    otpCode.value = ''
+    infoMsg.value = challenge.message
+    startResendTimer()
   } catch (err: unknown) {
     const fetchErr = err as { data?: { detail?: string, title?: string } }
     errorMsg.value = fetchErr?.data?.detail || fetchErr?.data?.title || 'Autentikasi gagal.'
@@ -49,6 +66,39 @@ async function handleSubmit() {
     loading.value = false
   }
 }
+
+async function handleSubmit() {
+  if (!challengeId.value) {
+    await requestOtp()
+    return
+  }
+
+  errorMsg.value = ''
+  loading.value = true
+  try {
+    const res = await apiFetch<AuthResponseDto>('/auth/otp/verify', {
+      method: 'POST',
+      body: { challengeId: challengeId.value, code: otpCode.value }
+    })
+    setSession(res)
+    await navigateTo(res.user.role === 'Admin' ? '/admin' : '/')
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { detail?: string, title?: string } }
+    errorMsg.value = fetchErr?.data?.detail || fetchErr?.data?.title || 'Verifikasi OTP gagal.'
+  } finally {
+    loading.value = false
+  }
+}
+
+function changePhoneNumber() {
+  challengeId.value = null
+  otpCode.value = ''
+  infoMsg.value = ''
+  errorMsg.value = ''
+  clearResendTimer()
+}
+
+onUnmounted(clearResendTimer)
 </script>
 
 <template>
@@ -64,12 +114,12 @@ async function handleSubmit() {
           class="inline-block size-12 rounded-2xl shadow-sm"
         >
         <h1 class="text-2xl font-bold tracking-tight">
-          {{ mode === 'login' ? 'Selamat Datang Kembali' : 'Buat Akun Baru' }}
+          {{ mode === 'login' ? 'Masuk dengan WhatsApp' : 'Daftar dengan WhatsApp' }}
         </h1>
         <p class="text-sm text-muted">
           {{ mode === 'login'
-            ? 'Masuk untuk mengakses saldo akun, riwayat SN/token, dan checkout lebih cepat.'
-            : 'Daftar gratis untuk menyimpan saldo, melacak transaksi, dan menikmati refund otomatis.' }}
+            ? 'Kami akan mengirim kode OTP ke nomor WhatsApp Anda.'
+            : 'Daftar dengan nama dan nomor WhatsApp. Tidak perlu password atau email.' }}
         </p>
       </div>
 
@@ -111,7 +161,7 @@ async function handleSubmit() {
           class="space-y-4"
           @submit.prevent="handleSubmit"
         >
-          <div v-if="mode === 'register'">
+          <div v-if="mode === 'register' && !challengeId">
             <label
               for="full-name"
               class="block text-xs font-semibold mb-1.5"
@@ -138,39 +188,11 @@ async function handleSubmit() {
             </div>
           </div>
 
-          <div>
-            <label
-              for="auth-email"
-              class="block text-xs font-semibold mb-1.5"
-            >Alamat Email</label>
-            <div class="relative">
-              <UIcon
-                name="i-lucide-mail"
-                class="size-4 text-muted absolute left-3 top-2.5 pointer-events-none"
-              />
-              <input
-                id="auth-email"
-                v-model="email"
-                name="email"
-                type="email"
-                required
-                autocomplete="username"
-                spellcheck="false"
-                enterkeyhint="next"
-                placeholder="nama@domain.com"
-                class="ppob-input w-full rounded-lg border border-default bg-default pl-9 pr-3 py-2 text-sm transition-shadow focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
-              >
-              <div class="ppob-error-msg">
-                Masukkan alamat email yang valid (contoh: nama@domain.com).
-              </div>
-            </div>
-          </div>
-
-          <div v-if="mode === 'register'">
+          <div v-if="!challengeId">
             <label
               for="auth-phone"
               class="block text-xs font-semibold mb-1.5"
-            >Nomor WhatsApp <span class="text-muted font-normal">(Opsional)</span></label>
+            >Nomor WhatsApp</label>
             <div class="relative">
               <UIcon
                 name="i-lucide-phone"
@@ -181,54 +203,47 @@ async function handleSubmit() {
                 v-model="phoneNumber"
                 name="phoneNumber"
                 type="tel"
+                required
                 autocomplete="tel"
                 enterkeyhint="next"
-                placeholder="081234567890"
+                pattern="(\+?62|0)8[0-9]{7,12}"
+                placeholder="081234567890 atau 6281234567890"
                 class="ppob-input w-full rounded-lg border border-default bg-default pl-9 pr-3 py-2 text-sm transition-shadow focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
               >
             </div>
+            <p class="mt-1 text-[11px] text-muted">
+              Gunakan nomor Indonesia dengan awalan 08, 62, atau +62.
+            </p>
           </div>
 
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label
-                for="auth-password"
-                class="block text-xs font-semibold"
-              >Password</label>
-              <span class="text-[11px] text-muted">Minimal 8 karakter</span>
-            </div>
+          <div v-if="challengeId">
+            <label
+              for="auth-otp"
+              class="block text-xs font-semibold mb-1.5"
+            >Kode OTP</label>
             <div class="relative">
               <UIcon
-                name="i-lucide-lock"
+                name="i-lucide-message-square-key"
                 class="size-4 text-muted absolute left-3 top-2.5 pointer-events-none"
               />
               <input
-                id="auth-password"
-                v-model="password"
-                name="password"
-                :type="showPassword ? 'text' : 'password'"
+                id="auth-otp"
+                v-model="otpCode"
+                name="otp"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxlength="6"
                 required
-                minlength="8"
-                :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
                 enterkeyhint="done"
-                placeholder="••••••••"
-                class="ppob-input w-full rounded-lg border border-default bg-default pl-9 pr-10 py-2 text-sm transition-shadow focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
+                placeholder="Masukkan 6 digit kode"
+                class="ppob-input w-full rounded-lg border border-default bg-default pl-9 pr-3 py-2 text-sm transition-shadow focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
               >
-              <button
-                type="button"
-                :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'"
-                class="absolute right-2.5 top-2 text-muted hover:text-default p-0.5 rounded cursor-pointer"
-                @click="showPassword = !showPassword"
-              >
-                <UIcon
-                  :name="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                  class="size-4"
-                />
-              </button>
-              <div class="ppob-error-msg">
-                Password minimal 8 karakter.
-              </div>
             </div>
+            <p class="mt-1 text-[11px] text-muted">
+              Kode berlaku selama 5 menit. Pastikan nomor WhatsApp Anda benar.
+            </p>
           </div>
 
           <UAlert
@@ -239,16 +254,45 @@ async function handleSubmit() {
             :title="errorMsg"
           />
 
+          <UAlert
+            v-if="infoMsg"
+            color="info"
+            variant="subtle"
+            icon="i-lucide-message-circle"
+            :title="infoMsg"
+          />
+
           <UButton
             type="submit"
             color="primary"
             size="lg"
             block
             :loading="loading"
-            :icon="mode === 'login' ? 'i-lucide-log-in' : 'i-lucide-user-plus'"
+            :icon="challengeId ? 'i-lucide-shield-check' : 'i-lucide-message-circle'"
           >
-            {{ mode === 'login' ? 'Masuk Sekarang' : 'Buat Akun' }}
+            {{ challengeId ? 'Verifikasi dan Masuk' : 'Kirim Kode WhatsApp' }}
           </UButton>
+
+          <div
+            v-if="challengeId"
+            class="flex items-center justify-between text-xs"
+          >
+            <button
+              type="button"
+              class="text-muted hover:text-default underline cursor-pointer"
+              @click="changePhoneNumber"
+            >
+              Ganti nomor
+            </button>
+            <button
+              type="button"
+              class="text-primary font-semibold disabled:text-muted disabled:cursor-not-allowed cursor-pointer"
+              :disabled="loading || resendSeconds > 0"
+              @click="requestOtp"
+            >
+              {{ resendSeconds > 0 ? `Kirim ulang (${resendSeconds} dtk)` : 'Kirim ulang OTP' }}
+            </button>
+          </div>
         </form>
 
         <template #footer>

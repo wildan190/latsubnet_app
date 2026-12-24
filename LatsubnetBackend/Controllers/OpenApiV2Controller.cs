@@ -29,7 +29,7 @@ public class OpenApiV2Controller(
     IDigiflazzService digiflazzService,
     AppDbContext db) : ControllerBase
 {
-    public record OpenBalanceResponse(Guid UserId, string Email, string FullName, decimal Balance);
+    public record OpenBalanceResponse(Guid UserId, string? Email, string FullName, decimal Balance);
     public record OpenProductsPageResponse(int Page, int PageSize, int TotalItems, List<PartnerProductDto> Items);
     public record OpenInquiryPlnRequest(string CustomerNo);
     public record OpenInquiryPostpaidRequest(string Sku, string CustomerNo);

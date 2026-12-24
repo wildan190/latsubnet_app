@@ -49,7 +49,7 @@ public class ApiKeyAuthenticationHandler(
         var claims = new[]
         {
             new Claim(ClaimTypes.NameIdentifier, apiKey.User.Id.ToString()),
-            new Claim(ClaimTypes.Email, apiKey.User.Email),
+            new Claim(ClaimTypes.Email, apiKey.User.Email ?? string.Empty),
             new Claim(ClaimTypes.Name, apiKey.User.FullName),
             new Claim(ClaimTypes.Role, apiKey.User.Role),
             new Claim("api_key_id", apiKey.Id.ToString())

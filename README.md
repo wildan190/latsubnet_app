@@ -47,7 +47,7 @@ Aplikasi PPOB (Payment Point Online Bank) berbasis web untuk top-up game, pembel
 | Frontend    | Nuxt 4, Nuxt UI, Tailwind CSS v4, TypeScript                |
 | Backend     | ASP.NET Core 11, C# 13, MediatR 15 (CQRS)                 |
 | ORM         | EF Core 9 + Pomelo.EntityFrameworkCore.MySql 9              |
-| Auth        | JWT Bearer (BCrypt password hash)                           |
+| Auth        | JWT Bearer, passwordless WhatsApp OTP (Message Central)      |
 | Cache       | Redis 7 (StackExchange.Redis)                               |
 | Validasi    | FluentValidation 12 (Pipeline Behavior)                     |
 | Mapping     | Mapster 10 (IRegister config)                               |
@@ -129,6 +129,17 @@ DIGIFLAZZ_API_KEY=api-key-digiflazz-anda
 MIDTRANS_SERVER_KEY=SB-Mid-server-xxxxx   # sandbox key
 MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxx   # sandbox key
 
+# Message Central WhatsApp Now
+MessageCentral__AuthToken=token-dari-dashboard-message-central
+MessageCentral__SenderId=62xxxxxxxxxxx
+MessageCentral__OtpTemplateName=template-otp-yang-sudah-approved-meta
+MessageCentral__OtpTemplateLanguage=id
+Fazzpass__MerchantKey=merchant-key-fazzpass
+Fazzpass__GatewayKey=gateway-key-whatsapp-fazzpass
+
+# Nomor WhatsApp admin awal (akun dibuat saat database belum punya admin)
+SeedAdmin__PhoneNumber=+62xxxxxxxxxxx
+
 # Mode sandbox simulator (true = tidak perlu API key asli)
 USE_SANDBOX_SIMULATOR=true
 ```
@@ -152,8 +163,10 @@ dotnet run
 
 Backend akan:
 - Auto-apply database migration
-- Seed data awal (admin + buyer + 8 produk sample)
+- Seed admin awal hanya jika `SeedAdmin__PhoneNumber` diisi, serta sinkronisasi produk awal
 - Berjalan di `http://localhost:5000`
+
+Login/daftar menggunakan OTP WhatsApp. Message Central menjadi provider utama; FazzPass dipakai hanya jika Message Central secara eksplisit menolak karena kuota/kredit habis (atau HTTP 402). Isi token Message Central, nomor pengirim WABA, nama dan bahasa template autentikasi yang disetujui Meta, serta merchant key dan gateway key WhatsApp FazzPass. Simpan semua key di environment server; jangan commit key ke repo.
 
 ### 5. Jalankan Frontend
 
@@ -228,9 +241,24 @@ Midtrans__ServerKey=Mid-server-xxxxxxxx
 Midtrans__ClientKey=Mid-client-xxxxxxxx
 Midtrans__IsProduction=true
 
+# Message Central WhatsApp Now (wajib untuk login/daftar OTP)
+MessageCentral__AuthToken=token-message-central
+MessageCentral__SenderId=62xxxxxxxxxxx
+MessageCentral__OtpTemplateName=template-otp-approved
+MessageCentral__OtpTemplateLanguage=id
+Fazzpass__MerchantKey=merchant-key-fazzpass
+Fazzpass__GatewayKey=gateway-key-whatsapp-fazzpass
+
+# Nomor WhatsApp admin yang Anda kontrol
+SeedAdmin__PhoneNumber=+62xxxxxxxxxxx
+
 # Opsional: pin ke image SHA tertentu (default: latest)
 IMAGE_TAG=latest
 ```
+
+`SenderId` adalah nomor WhatsApp Business pengirim (WABA), bukan nomor pembeli. Nomor pembeli dapat dimasukkan dengan awalan `08`, `62`, atau `+62`; backend menormalisasikannya. Template WhatsApp harus berstatus **APPROVED** dan memiliki placeholder untuk kode OTP.
+
+Jika database sudah berisi admin demo lama `admin@latsubnet.id` dengan nomor placeholder `081234567890`, akun itu dinonaktifkan sampai `SeedAdmin__PhoneNumber` disetel. Jika admin lama memakai nomor lain, perbarui nomornya ke nomor WhatsApp yang Anda kuasai sebelum login.
 
 ### 4. Auto-deploy setelah build (opsional)
 Workflow sudah punya job `deploy` yang memanggil Coolify **Deploy Webhook** setelah kedua image ter-push. Tambahkan 2 repository secrets:
@@ -243,12 +271,9 @@ Jika salah satu secret kosong, job deploy otomatis di-skip (build tetap jalan).
 
 ---
 
-## Akun Demo (Seeder)
+## Akun Awal
 
-| Role  | Email                   | Password   |
-|-------|-------------------------|------------|
-| Admin | `admin@latsubnet.id`    | `Admin123!` |
-| Buyer | `buyer@latsubnet.id`    | `Buyer123!` |
+Autentikasi tidak lagi memakai email/password. Untuk membuat admin awal pada database baru, isi `SeedAdmin__PhoneNumber` dengan nomor WhatsApp yang Anda kuasai. Pengguna lain dapat membuat akun lewat halaman daftar dengan nama dan nomor WhatsApp.
 
 ---
 
@@ -260,8 +285,8 @@ Dokumentasi interaktif tersedia di **[http://localhost:5000/scalar/v1](http://lo
 
 | Method | Endpoint                                 | Auth    | Deskripsi                          |
 |--------|------------------------------------------|---------|------------------------------------|
-| POST   | `/api/auth/register`                     | -       | Daftar akun baru                   |
-| POST   | `/api/auth/login`                        | -       | Login, dapat JWT token             |
+| POST   | `/api/auth/otp/send`                     | -       | Kirim OTP WhatsApp untuk login/daftar |
+| POST   | `/api/auth/otp/verify`                   | -       | Verifikasi OTP dan terbitkan JWT   |
 | GET    | `/api/auth/me`                           | Bearer  | Info user yang sedang login        |
 | GET    | `/api/products`                          | -       | Daftar produk aktif (Redis cache)  |
 | POST   | `/api/products`                          | Admin   | Tambah produk manual               |

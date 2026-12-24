@@ -116,6 +116,13 @@ services:
       Jwt__Issuer: ${Jwt__Issuer:-LatsubnetPPOB}
       Jwt__Audience: ${Jwt__Audience:-LatsubnetPPOBUsers}
       Jwt__ExpiryMinutes: ${Jwt__ExpiryMinutes:-1440}
+      SeedAdmin__PhoneNumber: ${SeedAdmin__PhoneNumber:-}
+      MessageCentral__AuthToken: ${MessageCentral__AuthToken:-}
+      MessageCentral__SenderId: ${MessageCentral__SenderId:-}
+      MessageCentral__OtpTemplateName: ${MessageCentral__OtpTemplateName:-}
+      MessageCentral__OtpTemplateLanguage: ${MessageCentral__OtpTemplateLanguage:-id}
+      Fazzpass__MerchantKey: ${Fazzpass__MerchantKey:-}
+      Fazzpass__GatewayKey: ${Fazzpass__GatewayKey:-}
       Digiflazz__Username: ${Digiflazz__Username:-your_digiflazz_username}
       Digiflazz__ApiKey: ${Digiflazz__ApiKey:-your_digiflazz_dev_or_prod_key}
       Digiflazz__WebhookSecret: ${Digiflazz__WebhookSecret:-your_digiflazz_webhook_secret}

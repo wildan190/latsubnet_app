@@ -23,10 +23,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.ToTable("users");
             entity.HasKey(u => u.Id);
             entity.HasIndex(u => u.Email).IsUnique();
+            entity.HasIndex(u => u.PhoneNumberNormalized).IsUnique();
             entity.Property(u => u.FullName).HasMaxLength(150).IsRequired();
-            entity.Property(u => u.Email).HasMaxLength(180).IsRequired();
-            entity.Property(u => u.PasswordHash).HasMaxLength(255).IsRequired();
+            entity.Property(u => u.Email).HasMaxLength(180);
+            entity.Property(u => u.PasswordHash).HasMaxLength(255);
             entity.Property(u => u.PhoneNumber).HasMaxLength(30);
+            entity.Property(u => u.PhoneNumberNormalized).HasMaxLength(20);
             entity.Property(u => u.Role).HasMaxLength(20).IsRequired();
             entity.Property(u => u.Balance).HasPrecision(18, 2);
             entity.Property(u => u.CallbackUrl).HasMaxLength(500);

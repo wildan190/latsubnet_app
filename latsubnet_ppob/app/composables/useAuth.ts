@@ -1,7 +1,7 @@
 export interface UserDto {
   id: string
   fullName: string
-  email: string
+  email: string | null
   phoneNumber?: string | null
   role: 'Admin' | 'Buyer' | string
   balance: number
@@ -13,6 +13,12 @@ export interface AuthResponseDto {
   token: string
   expiresAt: string
   user: UserDto
+}
+
+export interface OtpChallengeDto {
+  challengeId: string
+  expiresAt: string
+  message: string
 }
 
 const TOKEN_KEY = 'latsubnet_jwt'

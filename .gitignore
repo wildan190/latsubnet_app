@@ -13,3 +13,6 @@ LatsubnetBackend/obj/
 
 # OS
 .DS_Store
+fazzpass.md
+.gitignore
+otp-messagecentral.md

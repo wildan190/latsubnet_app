@@ -20,7 +20,7 @@ public class MidtransService(
         string orderCode,
         decimal amount,
         string productName,
-        string customerEmail,
+        string? customerEmail,
         string? customerPhone,
         string paymentMethod,
         string notificationUrl,
@@ -67,6 +67,16 @@ public class MidtransService(
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .FirstOrDefault()?.TrimEnd('/') ?? "https://app.latsubnet.com";
 
+            var customerDetails = new Dictionary<string, string>();
+            if (!string.IsNullOrWhiteSpace(customerEmail))
+            {
+                customerDetails["email"] = customerEmail;
+            }
+            if (!string.IsNullOrWhiteSpace(customerPhone))
+            {
+                customerDetails["phone"] = customerPhone;
+            }
+
             var payload = new
             {
                 transaction_details = new
@@ -74,11 +84,7 @@ public class MidtransService(
                     order_id = orderCode,
                     gross_amount = (long)Math.Round(amount)
                 },
-                customer_details = new
-                {
-                    email = customerEmail,
-                    phone = customerPhone ?? ""
-                },
+                customer_details = customerDetails,
                 item_details = new[]
                 {
                     new

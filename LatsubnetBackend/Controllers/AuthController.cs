@@ -10,27 +10,34 @@ namespace LatsubnetBackend.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[EnableRateLimiting("Auth")]
 public class AuthController(IMediator mediator) : ControllerBase
 {
-    [HttpPost("register")]
-    [ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<AuthResponseDto>> Register([FromBody] RegisterCommand command, CancellationToken ct)
+    public record SendOtpRequest(string PhoneNumber, string Mode, string? FullName = null);
+    public record VerifyOtpRequest(Guid ChallengeId, string Code);
+
+    [HttpPost("otp/send")]
+    [EnableRateLimiting("OtpSend")]
+    [ProducesResponseType<OtpChallengeDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<OtpChallengeDto>> SendOtp([FromBody] SendOtpRequest request, CancellationToken ct)
     {
-        var result = await mediator.Send(command, ct);
+        var result = await mediator.Send(
+            new RequestOtpCommand(request.PhoneNumber, request.Mode, request.FullName),
+            ct);
         return Ok(result);
     }
 
-    [HttpPost("login")]
+    [HttpPost("otp/verify")]
+    [EnableRateLimiting("OtpVerify")]
     [ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<AuthResponseDto>> Login([FromBody] LoginCommand command, CancellationToken ct)
+    public async Task<ActionResult<AuthResponseDto>> VerifyOtp([FromBody] VerifyOtpRequest request, CancellationToken ct)
     {
-        var result = await mediator.Send(command, ct);
+        var result = await mediator.Send(new VerifyOtpCommand(request.ChallengeId, request.Code), ct);
         return Ok(result);
     }
 
     [Authorize]
     [HttpGet("me")]
+    [EnableRateLimiting("Auth")]
     [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<UserDto>> Me(CancellationToken ct)
     {
