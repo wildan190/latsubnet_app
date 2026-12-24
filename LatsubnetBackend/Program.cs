@@ -40,6 +40,12 @@ var publicBaseForDocs = (builder.Configuration["App:PublicBaseUrl"] ?? "https://
 
 builder.Services.AddOpenApi(options =>
 {
+    // Dokumen v1 = API konsumen/internal + Open API v1.
+    // Endpoint Partner v2 (/api/v2/open/*) dipisah ke dokumen "v2" agar tidak tercampur.
+    options.ShouldInclude = api =>
+        !(api.RelativePath is not null &&
+          api.RelativePath.StartsWith("api/v2/open", StringComparison.OrdinalIgnoreCase));
+
     options.AddDocumentTransformer((document, _, _) =>
     {
         document.Info.Title = "Latsubnet PPOB API";
@@ -62,14 +68,9 @@ builder.Services.AddOpenApi(options =>
             1. Generate API Key melalui `POST /api/apikeys` (login JWT) → simpan key `lsub_live_...`.
             2. Kirim header `X-Api-Key: lsub_live_...` ke endpoint `/api/v1/open/*` (`GET /balance`, `GET /products`, `POST /inquiry-pln`, `POST /inquiry-postpaid`, `POST /orders`, `GET /orders/{orderCode}`, `POST /orders/{orderCode}/check-status`).
 
-            ### Open API v2 (Khusus Partner — Rekomendasi)
-            Versi bersih untuk aplikasi client/partner yang punya user & saldo sendiri (DPP: partner tidak ditagih). Header `X-Api-Key: lsub_live_...` ke `/api/v2/open/*`:
-            - `GET /balance`, `GET /products`, `POST /inquiry-pln`, `POST /inquiry-postpaid`
-            - `POST /orders` — kirim `refId` untuk idempotency; kirim `testing: true` untuk uji coba sandbox (status ditentukan digit terakhir `customerNo`).
-            - `GET /orders/{refId}` — cari order via `refId` partner atau `orderCode` internal.
-            - `POST /orders/{orderCode}/check-status`
-            - `GET /sandbox/test-cases` — petunjuk uji coba sandbox.
-            Saat status order final (**Success/Failed**), kami mengirim **webhook callback** ke `CallbackUrl` partner dengan header `X-Callback-Signature` (HMAC-SHA256 atas body, memakai `CallbackSecret` partner).
+            ### Open API v2 (Khusus Partner)
+            Dipisah ke dokumen tersendiri agar tidak tercampur dengan API konsumen/internal.
+            Pilih **"Partner Open API (v2)"** pada pemilih dokumen di Scalar.
             """;
 
         document.Components ??= new Microsoft.OpenApi.OpenApiComponents();
@@ -87,6 +88,61 @@ builder.Services.AddOpenApi(options =>
             In = Microsoft.OpenApi.ParameterLocation.Header,
             Name = ApiKeyAuthenticationHandler.HeaderName,
             Description = "Masukkan API Key dari endpoint /api/apikeys untuk mengakses /api/v1/open/* dan /api/v2/open/*"
+        };
+
+        return Task.CompletedTask;
+    });
+});
+
+// Dokumen OpenAPI terpisah khusus Partner (v2) — HANYA endpoint /api/v2/open/*,
+// supaya partner tidak bingung dengan endpoint konsumen/internal.
+builder.Services.AddOpenApi("v2", options =>
+{
+    options.ShouldInclude = api =>
+        api.RelativePath is not null &&
+        api.RelativePath.StartsWith("api/v2/open", StringComparison.OrdinalIgnoreCase);
+
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info.Title = "Latsubnet Partner API";
+        document.Info.Version = "v2";
+        document.Info.Description = $$"""
+            Partner Open API v2 — untuk aplikasi client/partner yang punya user & saldo sendiri.
+            Partner **tidak ditagih** oleh Latsubnet: produk dilempar dengan harga jual asli, dan setiap request tercatat sebagai "transaksi API".
+
+            ### Autentikasi
+            Kirim header `X-Api-Key: lsub_live_...` pada setiap request. Buat API Key via `POST /api/apikeys` (login JWT) atau melalui manajemen partner admin.
+
+            ### Endpoint
+            - `GET /api/v2/open/balance` — saldo partner.
+            - `GET /api/v2/open/products` — katalog produk (paging + filter).
+            - `POST /api/v2/open/inquiry-pln` — cek ID pelanggan PLN.
+            - `POST /api/v2/open/inquiry-postpaid` — cek tagihan pascabayar.
+            - `POST /api/v2/open/orders` — buat order; kirim `refId` (idempotency) dan `testing: true` untuk sandbox.
+            - `GET /api/v2/open/orders/{refId}` — cari order via `refId` partner atau `orderCode` internal.
+            - `POST /api/v2/open/orders/{orderCode}/check-status` — cek status ke Digiflazz.
+            - `GET /api/v2/open/sandbox/test-cases` — petunjuk uji coba sandbox.
+
+            ### Mode Sandbox (Testing)
+            Kirim `testing: true` pada `POST /orders` — transaksi **tidak** diteruskan ke Digiflazz.
+            Status ditentukan digit terakhir `customerNo`: **2 = Gagal**, **3 = Pending**, digit lain = **Sukses**.
+            Alur idempotency, stok, log, dan webhook tetap berjalan penuh sehingga integrasi bisa diuji end-to-end.
+
+            ### Webhook Callback
+            Saat status order final (**Success/Failed**), kami mengirim `POST` ke `CallbackUrl` partner dengan header:
+            - `X-Callback-Signature: sha256=<hmac>` — HMAC-SHA256 atas body mentah memakai `CallbackSecret` partner.
+            - `X-Callback-Event` dan `X-Callback-OrderCode`.
+            Atur `CallbackUrl` lewat `PUT /api/partners/{userId}/webhook`.
+            """;
+
+        document.Components ??= new Microsoft.OpenApi.OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, Microsoft.OpenApi.IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes["ApiKey"] = new Microsoft.OpenApi.OpenApiSecurityScheme
+        {
+            Type = Microsoft.OpenApi.SecuritySchemeType.ApiKey,
+            In = Microsoft.OpenApi.ParameterLocation.Header,
+            Name = ApiKeyAuthenticationHandler.HeaderName,
+            Description = "Masukkan API Key partner (`lsub_live_...`) untuk mengakses /api/v2/open/*"
         };
 
         return Task.CompletedTask;
@@ -242,6 +298,11 @@ app.MapScalarApiReference(options =>
 {
     options.Title = "Latsubnet PPOB API";
     options.Theme = ScalarTheme.DeepSpace;
+    // Dua dokumen terpisah (bisa dipilih lewat dropdown di Scalar):
+    // - v1: API konsumen/internal + Open API v1
+    // - v2: Partner Open API (/api/v2/open/*)
+    options.AddDocument("v1", "Konsumen & Internal (v1)", "/openapi/v1.json", isDefault: true);
+    options.AddDocument("v2", "Partner Open API (v2)", "/openapi/v2.json");
 });
 
 app.UseCors("NuxtFrontend");
