@@ -131,7 +131,7 @@ public class OpenApiV2Controller(
 
     [HttpPost("orders")]
     [EndpointSummary("v2: Buat Transaksi PPOB")]
-    [EndpointDescription("Membuat transaksi PPOB. Kirim RefId untuk idempotency (retry tidak dobel). Set testing=true untuk uji coba tanpa transaksi nyata (status ditentukan digit terakhir CustomerNo).")]
+    [EndpointDescription("Membuat transaksi PPOB. Partner (Role \"Partner\") tidak ditagih oleh platform dan dapat memakai nomor WhatsApp akun partner; Buyer wajib mengirim nomor WhatsApp Indonesia dan email bersifat opsional. Kirim RefId untuk idempotency (retry tidak dobel). Set testing=true untuk uji coba tanpa transaksi nyata (status ditentukan digit terakhir CustomerNo).")]
     [ProducesResponseType<OrderDto>(StatusCodes.Status201Created)]
     public async Task<ActionResult<OrderDto>> CreateOrder([FromBody] OpenCreateOrderRequest request, CancellationToken ct)
     {

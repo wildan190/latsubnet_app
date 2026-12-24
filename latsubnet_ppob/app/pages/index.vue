@@ -291,8 +291,8 @@ async function submitOrder() {
       body: {
         productId: selectedProduct.value.id,
         customerNo: resolvedCustomerNo.value,
-        customerEmail: customerEmail.value.trim(),
-        customerPhone: customerPhone.value.trim() || null,
+        customerEmail: customerEmail.value.trim() || null,
+        customerPhone: customerPhone.value.trim(),
         paymentMethod: effectivePaymentMethod.value,
         voucherCode: effectivePaymentMethod.value === 'WALLET' && voucherApplied.value?.valid
           ? voucherApplied.value.code
@@ -764,20 +764,19 @@ async function submitOrder() {
                 for="customer-email"
                 class="block text-sm font-medium mb-1"
               >
-                Email Notifikasi
+                Email Notifikasi (Opsional)
               </label>
               <span
                 id="email-hint"
                 class="block text-xs text-muted mb-1"
               >
-                Format: nama@domain.com
+                Boleh dikosongkan. Jika diisi, gunakan format nama@domain.com.
               </span>
               <input
                 id="customer-email"
                 v-model="customerEmail"
                 name="customerEmail"
                 type="email"
-                required
                 autocomplete="email"
                 spellcheck="false"
                 aria-describedby="email-hint"
@@ -785,7 +784,7 @@ async function submitOrder() {
                 class="ppob-input w-full rounded-md border border-default bg-default px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               >
               <div class="ppob-error-msg">
-                Masukkan alamat email yang valid (contoh: nama@domain.com).
+                Masukkan alamat email yang valid.
               </div>
             </div>
 
@@ -794,17 +793,24 @@ async function submitOrder() {
                 for="customer-phone"
                 class="block text-sm font-medium mb-1"
               >
-                Nomor WhatsApp (Opsional)
+                Nomor WhatsApp (Wajib)
               </label>
               <input
                 id="customer-phone"
                 v-model="customerPhone"
                 name="customerPhone"
                 type="tel"
+                inputmode="tel"
+                required
                 autocomplete="tel"
-                placeholder="081234567890"
+                pattern="(\+?62|0)8[0-9]{7,12}"
+                maxlength="16"
+                placeholder="081234567890 atau 6281234567890"
                 class="ppob-input w-full rounded-md border border-default bg-default px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               >
+              <p class="mt-1 text-[11px] text-muted">
+                Gunakan nomor WhatsApp Indonesia yang aktif.
+              </p>
             </div>
 
             <!-- Payment Method Box (Guest: Midtrans, Member: Saldo / Midtrans) -->

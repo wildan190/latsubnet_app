@@ -5,6 +5,7 @@ using LatsubnetBackend.Application.DTOs;
 using LatsubnetBackend.Application.Features.Products;
 using LatsubnetBackend.Application.Features.Vouchers;
 using LatsubnetBackend.Domain.Entities;
+using LatsubnetBackend.Domain.ValueObjects;
 using LatsubnetBackend.Infrastructure.Persistence;
 using MapsterMapper;
 using MediatR;
@@ -16,7 +17,7 @@ public record CreateOrderCommand(
     Guid? UserId,
     Guid ProductId,
     string CustomerNo,
-    string CustomerEmail,
+    string? CustomerEmail,
     string? CustomerPhone,
     string PaymentMethod = "WALLET",
     string? VoucherCode = null) : IRequest<OrderDto>;
@@ -35,8 +36,12 @@ public class CreateOrderCommandValidator : AbstractValidator<CreateOrderCommand>
             .MaximumLength(100);
 
         RuleFor(x => x.CustomerEmail)
-            .NotEmpty().WithMessage("Email wajib diisi.")
-            .EmailAddress().WithMessage("Format email tidak valid.");
+            .EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.CustomerEmail))
+            .WithMessage("Format email tidak valid.");
+
+        RuleFor(x => x.CustomerPhone)
+            .Must(phone => IndonesiaPhoneNumber.TryNormalize(phone, out _, out _))
+            .WithMessage("Nomor WhatsApp Indonesia wajib diisi dan harus valid.");
 
         RuleFor(x => x.PaymentMethod)
             .NotEmpty()
@@ -55,7 +60,16 @@ public class CreateOrderCommandHandler(
 {
     public async Task<OrderDto> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
     {
+        if (!IndonesiaPhoneNumber.TryNormalize(request.CustomerPhone, out var normalizedCustomerPhone, out _))
+        {
+            throw new ValidationException(
+                [new FluentValidation.Results.ValidationFailure(nameof(request.CustomerPhone),
+                    "Nomor WhatsApp Indonesia wajib diisi dan harus valid.")]);
+        }
+
         var method = request.PaymentMethod.Trim().ToUpperInvariant();
+        var customerEmail = request.CustomerEmail?.Trim().ToLowerInvariant() ?? string.Empty;
+        var customerPhone = $"+{normalizedCustomerPhone}";
         if (method == "WALLET" && !request.UserId.HasValue)
         {
             throw new InvalidOperationException("Guest tidak memiliki saldo akun. Silakan pilih metode pembayaran QRIS / Virtual Account / E-Wallet.");
@@ -117,8 +131,8 @@ public class CreateOrderCommandHandler(
                 BuyerSkuCode = product.BuyerSkuCode,
                 ProductName = product.Name,
                 CustomerNo = customerNo,
-                CustomerEmail = request.CustomerEmail.Trim().ToLowerInvariant(),
-                CustomerPhone = request.CustomerPhone?.Trim(),
+                CustomerEmail = customerEmail,
+                CustomerPhone = customerPhone,
                 BasePrice = basePrice,
                 Amount = amount,
                 PaymentMethod = method,
@@ -194,8 +208,8 @@ public class CreateOrderCommandHandler(
             BuyerSkuCode = product.BuyerSkuCode,
             ProductName = product.Name,
             CustomerNo = customerNo,
-            CustomerEmail = request.CustomerEmail.Trim().ToLowerInvariant(),
-            CustomerPhone = request.CustomerPhone?.Trim(),
+            CustomerEmail = customerEmail,
+            CustomerPhone = customerPhone,
             BasePrice = basePrice,
             Amount = amount,
             VoucherCode = voucherCode,

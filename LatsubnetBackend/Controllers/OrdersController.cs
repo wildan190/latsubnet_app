@@ -14,7 +14,7 @@ public class OrdersController(IMediator mediator) : ControllerBase
     public record CreateOrderRequest(
         Guid ProductId,
         string CustomerNo,
-        string CustomerEmail,
+        string? CustomerEmail,
         string? CustomerPhone,
         string PaymentMethod = "WALLET",
         string? VoucherCode = null);
@@ -22,7 +22,7 @@ public class OrdersController(IMediator mediator) : ControllerBase
     [AllowAnonymous]
     [HttpPost]
     [EndpointSummary("Beli Produk PPOB (Guest via Midtrans atau Member via Saldo/Midtrans)")]
-    [EndpointDescription("Guest dapat langsung bertransaksi menggunakan Midtrans Snap (QRIS/VA/E-Wallet). Member yang login dapat memilih bayar via Saldo Akun (DB Transaction) atau Midtrans Snap.")]
+    [EndpointDescription("Nomor WhatsApp Indonesia wajib diisi; email notifikasi opsional. Guest dapat langsung bertransaksi menggunakan Midtrans Snap (QRIS/VA/E-Wallet). Member yang login dapat memilih bayar via Saldo Akun (DB Transaction) atau Midtrans Snap.")]
     [ProducesResponseType<OrderDto>(StatusCodes.Status201Created)]
     public async Task<ActionResult<OrderDto>> Create([FromBody] CreateOrderRequest request, CancellationToken ct)
     {
@@ -98,6 +98,8 @@ public class OrdersController(IMediator mediator) : ControllerBase
 
     private static string MaskEmail(string email)
     {
+        if (string.IsNullOrWhiteSpace(email)) return string.Empty;
+
         var at = email.IndexOf('@');
         if (at <= 1) return "***";
         return $"{email[0]}***{email[at..]}";
