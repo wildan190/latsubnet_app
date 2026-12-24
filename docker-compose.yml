@@ -81,6 +81,12 @@ services:
         condition: service_healthy
     ports:
       - "${BACKEND_PORT:-5001}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     environment:
       # MaximumPoolSize dijaga di bawah --max-connections MySQL (50) agar pool klien
       # tidak melampaui kapasitas server -> mencegah error "Too many connections".
@@ -90,6 +96,8 @@ services:
       Jwt__Issuer: ${Jwt__Issuer:-LatsubnetPPOB}
       Jwt__Audience: ${Jwt__Audience:-LatsubnetPPOBUsers}
       Jwt__ExpiryMinutes: ${Jwt__ExpiryMinutes:-1440}
+      Fazzpass__MerchantKey: ${Fazzpass__MerchantKey:-}
+      Fazzpass__GatewayKey: ${Fazzpass__GatewayKey:-}
       Digiflazz__Username: ${Digiflazz__Username:-your_digiflazz_username}
       Digiflazz__ApiKey: ${Digiflazz__ApiKey:-your_digiflazz_dev_or_prod_key}
       Digiflazz__WebhookSecret: ${Digiflazz__WebhookSecret:-your_digiflazz_webhook_secret}

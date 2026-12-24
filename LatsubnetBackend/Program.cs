@@ -36,6 +36,7 @@ builder.WebHost.ConfigureKestrel(options =>
 
 // Controllers & OpenAPI + Scalar
 builder.Services.AddControllers();
+builder.Services.AddHealthChecks();
 var publicBaseForDocs = (builder.Configuration["App:PublicBaseUrl"] ?? "https://api-latsubnet.phoenixtech.web.id").TrimEnd('/');
 
 builder.Services.AddOpenApi(options =>
@@ -277,15 +278,10 @@ builder.Services.AddHttpClient<IMidtransService, MidtransService>()
     {
         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
     });
-builder.Services.AddHttpClient<MessageCentralWhatsAppOtpSender>(client =>
+builder.Services.AddHttpClient<IWhatsAppOtpSender, FazzpassWhatsAppOtpSender>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(15);
 });
-builder.Services.AddHttpClient<FazzpassWhatsAppOtpSender>(client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(15);
-});
-builder.Services.AddTransient<IWhatsAppOtpSender, MessageCentralQuotaFallbackOtpSender>();
 // Webhook callback ke partner (timeout pendek agar tidak menahan request order terlalu lama).
 builder.Services.AddHttpClient<IPartnerWebhookService, PartnerWebhookService>()
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
@@ -333,6 +329,7 @@ app.UseAuthorization();
 // Audit "transaksi API" partner (harus setelah autentikasi agar identitas partner terbaca).
 app.UseMiddleware<ApiRequestLogMiddleware>();
 app.MapControllers();
+app.MapHealthChecks("/health");
 
 // Auto-apply migrations & seed initial data when MySQL is reachable
 using (var scope = app.Services.CreateScope())

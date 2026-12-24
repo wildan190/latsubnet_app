@@ -107,6 +107,12 @@ services:
     # Tanpa ports host — Coolify proxy yang mengarahkan ke container port ini
     expose:
       - "8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     environment:
       # MaximumPoolSize dijaga di bawah --max-connections MySQL (50) agar pool klien
       # tidak melampaui kapasitas server -> mencegah error "Too many connections".
@@ -117,10 +123,6 @@ services:
       Jwt__Audience: ${Jwt__Audience:-LatsubnetPPOBUsers}
       Jwt__ExpiryMinutes: ${Jwt__ExpiryMinutes:-1440}
       SeedAdmin__PhoneNumber: ${SeedAdmin__PhoneNumber:-}
-      MessageCentral__AuthToken: ${MessageCentral__AuthToken:-}
-      MessageCentral__SenderId: ${MessageCentral__SenderId:-}
-      MessageCentral__OtpTemplateName: ${MessageCentral__OtpTemplateName:-}
-      MessageCentral__OtpTemplateLanguage: ${MessageCentral__OtpTemplateLanguage:-id}
       Fazzpass__MerchantKey: ${Fazzpass__MerchantKey:-}
       Fazzpass__GatewayKey: ${Fazzpass__GatewayKey:-}
       Digiflazz__Username: ${Digiflazz__Username:-your_digiflazz_username}

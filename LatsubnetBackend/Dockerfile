@@ -16,7 +16,9 @@ WORKDIR /app
 
 # Apply latest OS-level security patches
 USER root
-RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Memory tuning untuk VPS RAM rendah + swap 8 GB

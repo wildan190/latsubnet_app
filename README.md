@@ -47,7 +47,7 @@ Aplikasi PPOB (Payment Point Online Bank) berbasis web untuk top-up game, pembel
 | Frontend    | Nuxt 4, Nuxt UI, Tailwind CSS v4, TypeScript                |
 | Backend     | ASP.NET Core 11, C# 13, MediatR 15 (CQRS)                 |
 | ORM         | EF Core 9 + Pomelo.EntityFrameworkCore.MySql 9              |
-| Auth        | JWT Bearer, passwordless WhatsApp OTP (Message Central)      |
+| Auth        | JWT Bearer, passwordless WhatsApp OTP (FazzPass)              |
 | Cache       | Redis 7 (StackExchange.Redis)                               |
 | Validasi    | FluentValidation 12 (Pipeline Behavior)                     |
 | Mapping     | Mapster 10 (IRegister config)                               |
@@ -129,11 +129,7 @@ DIGIFLAZZ_API_KEY=api-key-digiflazz-anda
 MIDTRANS_SERVER_KEY=SB-Mid-server-xxxxx   # sandbox key
 MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxx   # sandbox key
 
-# Message Central WhatsApp Now
-MessageCentral__AuthToken=token-dari-dashboard-message-central
-MessageCentral__SenderId=62xxxxxxxxxxx
-MessageCentral__OtpTemplateName=template-otp-yang-sudah-approved-meta
-MessageCentral__OtpTemplateLanguage=id
+# FazzPass WhatsApp OTP
 Fazzpass__MerchantKey=merchant-key-fazzpass
 Fazzpass__GatewayKey=gateway-key-whatsapp-fazzpass
 
@@ -166,7 +162,9 @@ Backend akan:
 - Seed admin awal hanya jika `SeedAdmin__PhoneNumber` diisi, serta sinkronisasi produk awal
 - Berjalan di `http://localhost:5000`
 
-Login/daftar menggunakan OTP WhatsApp. Message Central menjadi provider utama; FazzPass dipakai hanya jika Message Central secara eksplisit menolak karena kuota/kredit habis (atau HTTP 402). Isi token Message Central, nomor pengirim WABA, nama dan bahasa template autentikasi yang disetujui Meta, serta merchant key dan gateway key WhatsApp FazzPass. Simpan semua key di environment server; jangan commit key ke repo.
+Endpoint `GET /health` menyediakan liveness check sederhana untuk memastikan API merespons. Docker Compose memakainya untuk menandai status kesehatan container backend; probe ini tidak mengirim OTP atau memeriksa kuota provider.
+
+Login/daftar menggunakan OTP WhatsApp melalui FazzPass. Isi merchant key dan gateway key untuk gateway WhatsApp FazzPass di environment server; jangan commit key ke repo.
 
 ### 5. Jalankan Frontend
 
@@ -241,11 +239,7 @@ Midtrans__ServerKey=Mid-server-xxxxxxxx
 Midtrans__ClientKey=Mid-client-xxxxxxxx
 Midtrans__IsProduction=true
 
-# Message Central WhatsApp Now (wajib untuk login/daftar OTP)
-MessageCentral__AuthToken=token-message-central
-MessageCentral__SenderId=62xxxxxxxxxxx
-MessageCentral__OtpTemplateName=template-otp-approved
-MessageCentral__OtpTemplateLanguage=id
+# FazzPass WhatsApp OTP (wajib untuk login/daftar)
 Fazzpass__MerchantKey=merchant-key-fazzpass
 Fazzpass__GatewayKey=gateway-key-whatsapp-fazzpass
 
@@ -256,7 +250,7 @@ SeedAdmin__PhoneNumber=+62xxxxxxxxxxx
 IMAGE_TAG=latest
 ```
 
-`SenderId` adalah nomor WhatsApp Business pengirim (WABA), bukan nomor pembeli. Nomor pembeli dapat dimasukkan dengan awalan `08`, `62`, atau `+62`; backend menormalisasikannya. Template WhatsApp harus berstatus **APPROVED** dan memiliki placeholder untuk kode OTP.
+Nomor pembeli dapat dimasukkan dengan awalan `08`, `62`, atau `+62`; backend menormalisasikannya sebelum mengirim OTP.
 
 Jika database sudah berisi admin demo lama `admin@latsubnet.id` dengan nomor placeholder `081234567890`, akun itu dinonaktifkan sampai `SeedAdmin__PhoneNumber` disetel. Jika admin lama memakai nomor lain, perbarui nomornya ke nomor WhatsApp yang Anda kuasai sebelum login.
 
