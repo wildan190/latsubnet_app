@@ -12,6 +12,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<Voucher> Vouchers => Set<Voucher>();
+    public DbSet<ApiRequestLog> ApiRequestLogs => Set<ApiRequestLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,6 +29,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(u => u.PhoneNumber).HasMaxLength(30);
             entity.Property(u => u.Role).HasMaxLength(20).IsRequired();
             entity.Property(u => u.Balance).HasPrecision(18, 2);
+            entity.Property(u => u.CallbackUrl).HasMaxLength(500);
+            entity.Property(u => u.CallbackSecret).HasMaxLength(100);
         });
 
         modelBuilder.Entity<Product>(entity =>
@@ -71,10 +74,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(o => o.PaymentStatus).HasMaxLength(30).IsRequired();
             entity.Property(o => o.MidtransSnapToken).HasMaxLength(255);
             entity.Property(o => o.MidtransRedirectUrl).HasMaxLength(500);
+            entity.Property(o => o.PartnerRefId).HasMaxLength(100);
             entity.Property(o => o.DigiflazzRefId).HasMaxLength(100);
             entity.Property(o => o.DigiflazzStatus).HasMaxLength(30).IsRequired();
             entity.Property(o => o.DigiflazzSn).HasMaxLength(255);
             entity.Property(o => o.DigiflazzMessage).HasMaxLength(500);
+
+            // Idempotency partner: satu RefId unik per akun partner (NULL diabaikan oleh MySQL).
+            entity.HasIndex(o => new { o.UserId, o.PartnerRefId }).IsUnique();
 
             entity.HasOne(o => o.User)
                 .WithMany(u => u.Orders)
@@ -155,6 +162,28 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(v => v.DiscountValue).HasPrecision(18, 2);
             entity.Property(v => v.MaxDiscount).HasPrecision(18, 2);
             entity.Property(v => v.MinPurchase).HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<ApiRequestLog>(entity =>
+        {
+            entity.ToTable("api_request_logs");
+            entity.HasKey(l => l.Id);
+            entity.HasIndex(l => l.UserId);
+            entity.HasIndex(l => l.ApiKeyId);
+            entity.HasIndex(l => l.CreatedAt);
+            entity.Property(l => l.PartnerName).HasMaxLength(150);
+            entity.Property(l => l.Method).HasMaxLength(10).IsRequired();
+            entity.Property(l => l.Path).HasMaxLength(300).IsRequired();
+            entity.Property(l => l.QueryString).HasMaxLength(500);
+            entity.Property(l => l.RefId).HasMaxLength(100);
+            entity.Property(l => l.RequestBody).HasColumnType("longtext");
+            entity.Property(l => l.ResponseBody).HasColumnType("longtext");
+            entity.Property(l => l.IpAddress).HasMaxLength(64);
+
+            entity.HasOne(l => l.User)
+                .WithMany()
+                .HasForeignKey(l => l.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

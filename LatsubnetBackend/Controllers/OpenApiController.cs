@@ -2,6 +2,7 @@ using System.Security.Claims;
 using LatsubnetBackend.Application.Common.Interfaces;
 using LatsubnetBackend.Application.DTOs;
 using LatsubnetBackend.Application.Features.Orders;
+using LatsubnetBackend.Application.Features.Partner;
 using LatsubnetBackend.Application.Features.Products;
 using LatsubnetBackend.Infrastructure.Persistence;
 using LatsubnetBackend.Infrastructure.Security;
@@ -24,12 +25,13 @@ public class OpenApiController(
     AppDbContext db) : ControllerBase
 {
     public record OpenBalanceResponse(Guid UserId, string Email, string FullName, decimal Balance);
-    public record OpenProductsPageResponse(int Page, int PageSize, int TotalItems, List<ProductDto> Items);
+    public record OpenProductsPageResponse(int Page, int PageSize, int TotalItems, List<PartnerProductDto> Items);
     public record OpenInquiryPlnRequest(string CustomerNo);
     public record OpenInquiryPostpaidRequest(string Sku, string CustomerNo);
     public record OpenCreateOrderRequest(
         string Sku,
         string CustomerNo,
+        string? RefId = null,
         string? CustomerEmail = null,
         string? CustomerPhone = null);
 
@@ -52,7 +54,7 @@ public class OpenApiController(
 
     [HttpGet("products")]
     [EndpointSummary("Open API: Daftar Produk & Harga")]
-    [EndpointDescription("Mengambil katalog produk PPOB aktif lengkap dengan SKU, harga jual, dan stok. Mendukung filter category, search, dan pagination.")]
+    [EndpointDescription("Mengambil katalog produk PPOB aktif lengkap dengan SKU dan harga jual (tanpa harga modal). Mendukung filter category, search, dan pagination.")]
     [ProducesResponseType<OpenProductsPageResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<OpenProductsPageResponse>> GetProducts(
         [FromQuery] string? category,
@@ -64,7 +66,26 @@ public class OpenApiController(
         var all = await mediator.Send(new GetProductsQuery(category, search, OnlyActive: true), ct);
         var safePage = Math.Max(1, page);
         var safeSize = Math.Clamp(pageSize, 1, 200);
-        var items = all.Skip((safePage - 1) * safeSize).Take(safeSize).ToList();
+        var items = all
+            .Skip((safePage - 1) * safeSize)
+            .Take(safeSize)
+            .Select(p => new PartnerProductDto(
+                p.BuyerSkuCode,
+                p.Name,
+                p.Category,
+                p.Brand,
+                p.Type,
+                p.SellingPrice,
+                p.IsActive,
+                p.UnlimitedStock,
+                p.Stock,
+                p.Multi,
+                p.Description,
+                p.InputHint,
+                p.InputPattern,
+                p.IsGlobal,
+                p.UpdatedAt))
+            .ToList();
 
         return Ok(new OpenProductsPageResponse(safePage, safeSize, all.Count, items));
     }
@@ -102,15 +123,35 @@ public class OpenApiController(
 
     [HttpPost("orders")]
     [EndpointSummary("Open API: Buat Transaksi PPOB")]
-    [EndpointDescription("Membuat transaksi pembelian produk PPOB memakai SKU dan Saldo Akun Partner (DB Transaction + auto-refund ke saldo jika gagal di Digiflazz).")]
+    [EndpointDescription("Membuat transaksi pembelian produk PPOB. Partner (Role \"Partner\"): order dibuat TANPA potong saldo/tagihan — pembayaran ditangani di aplikasi client. Non-partner: potong Saldo Akun seperti biasa. Kirim RefId untuk idempotency agar retry tidak dobel.")]
     [ProducesResponseType<OrderDto>(StatusCodes.Status201Created)]
     public async Task<ActionResult<OrderDto>> CreateOrder([FromBody] OpenCreateOrderRequest request, CancellationToken ct)
     {
         var sub = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var emailClaim = User.FindFirstValue(ClaimTypes.Email);
+        var role = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
         if (!Guid.TryParse(sub, out var userId)) return Unauthorized();
 
         var sku = request.Sku.Trim().ToUpperInvariant();
+
+        // Jalur partner: fulfill + log saja, tanpa saldo/tagihan di sisi kita.
+        if (string.Equals(role, "Partner", StringComparison.OrdinalIgnoreCase))
+        {
+            Guid? apiKeyId = Guid.TryParse(User.FindFirstValue("api_key_id"), out var kid) ? kid : null;
+
+            var partnerOrder = await mediator.Send(new CreatePartnerOrderCommand(
+                userId,
+                apiKeyId,
+                request.RefId,
+                sku,
+                request.CustomerNo,
+                request.CustomerEmail,
+                request.CustomerPhone), ct);
+
+            return CreatedAtAction(nameof(GetOrder), new { orderCode = partnerOrder.OrderCode }, partnerOrder);
+        }
+
+        // Jalur non-partner (Buyer dengan API key): tetap memakai Saldo Akun seperti sebelumnya.
         var product = await db.Products.AsNoTracking()
             .FirstOrDefaultAsync(p => p.BuyerSkuCode == sku, ct);
         if (product is null)

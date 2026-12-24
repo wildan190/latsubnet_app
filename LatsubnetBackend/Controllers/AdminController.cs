@@ -2,6 +2,7 @@ using LatsubnetBackend.Application.Common.Interfaces;
 using LatsubnetBackend.Application.DTOs;
 using LatsubnetBackend.Application.Features.Customers;
 using LatsubnetBackend.Application.Features.Orders;
+using LatsubnetBackend.Application.Features.Partner;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,6 +16,8 @@ public class AdminController(IMediator mediator, IDigiflazzService digiflazzServ
 {
     public record DepositRequest(decimal Amount, string Bank, string OwnerName);
     public record RefundOrderRequest(bool ForceManualMark = false, string? Note = null);
+    public record IssuePartnerKeyRequest(string? Name);
+    public record UpdatePartnerWebhookRequest(string? CallbackUrl);
     [HttpGet("orders")]
     [ProducesResponseType<List<OrderDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<List<OrderDto>>> GetAllOrders([FromQuery] string? status, CancellationToken ct)
@@ -72,4 +75,43 @@ public class AdminController(IMediator mediator, IDigiflazzService digiflazzServ
         var result = await digiflazzService.RequestDepositAsync(request.Amount, request.Bank, request.OwnerName, ct);
         return Ok(result);
     }
+
+    [HttpGet("partners")]
+    [EndpointSummary("Daftar Akun Partner Open API")]
+    [ProducesResponseType<List<PartnerDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<PartnerDto>>> GetPartners(CancellationToken ct)
+        => Ok(await mediator.Send(new GetPartnersQuery(), ct));
+
+    [HttpPost("partners")]
+    [EndpointSummary("Onboard Partner Baru + API Key Pertama")]
+    [EndpointDescription("Membuat akun partner (Role \"Partner\") dan menerbitkan API Key pertamanya. Key asli hanya ditampilkan sekali.")]
+    [ProducesResponseType<PartnerAccountDto>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<PartnerAccountDto>> CreatePartner([FromBody] CreatePartnerAccountCommand request, CancellationToken ct)
+    {
+        var result = await mediator.Send(request, ct);
+        return CreatedAtAction(nameof(GetPartners), null, result);
+    }
+
+    [HttpPost("partners/{userId:guid}/keys")]
+    [EndpointSummary("Terbitkan API Key Baru untuk Partner")]
+    [ProducesResponseType<CreateApiKeyResponseDto>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<CreateApiKeyResponseDto>> IssuePartnerKey(Guid userId, [FromBody] IssuePartnerKeyRequest? request, CancellationToken ct)
+    {
+        var result = await mediator.Send(new IssuePartnerApiKeyCommand(userId, request?.Name), ct);
+        return CreatedAtAction(nameof(GetPartners), null, result);
+    }
+
+    [HttpGet("api-logs")]
+    [EndpointSummary("Riwayat Transaksi API Partner")]
+    [EndpointDescription("Menampilkan log setiap request ke Open API partner (/api/v1/open/* dan /api/v2/open/*) beserta status, latency, dan IP.")]
+    [ProducesResponseType<List<ApiRequestLogDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<ApiRequestLogDto>>> GetApiLogs([FromQuery] int limit = 100, CancellationToken ct = default)
+        => Ok(await mediator.Send(new GetApiRequestLogsQuery(limit), ct));
+
+    [HttpPut("partners/{userId:guid}/webhook")]
+    [EndpointSummary("Atur URL Webhook Callback Partner")]
+    [EndpointDescription("Menyetel CallbackUrl partner untuk menerima callback status order (Success/Failed). Kirim CallbackUrl kosong untuk menonaktifkan. Secret HMAC dibuat otomatis.")]
+    [ProducesResponseType<PartnerWebhookConfigDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PartnerWebhookConfigDto>> SetPartnerWebhook(Guid userId, [FromBody] UpdatePartnerWebhookRequest? request, CancellationToken ct)
+        => Ok(await mediator.Send(new UpdatePartnerWebhookCommand(userId, request?.CallbackUrl), ct));
 }

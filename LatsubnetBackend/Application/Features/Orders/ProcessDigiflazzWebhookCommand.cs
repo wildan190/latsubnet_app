@@ -1,5 +1,6 @@
 using LatsubnetBackend.Application.Common.Interfaces;
 using LatsubnetBackend.Application.DTOs;
+using LatsubnetBackend.Application.Features.Partner;
 using LatsubnetBackend.Domain.Entities;
 using LatsubnetBackend.Infrastructure.Persistence;
 using MapsterMapper;
@@ -21,6 +22,7 @@ public class ProcessDigiflazzWebhookCommandHandler(
     IDigiflazzService digiflazzService,
     IMidtransService midtransService,
     IRedisCacheService cache,
+    IPartnerWebhookService webhook,
     IMapper mapper) : IRequestHandler<ProcessDigiflazzWebhookCommand, OrderDto>
 {
     public async Task<OrderDto> Handle(ProcessDigiflazzWebhookCommand request, CancellationToken cancellationToken)
@@ -67,12 +69,22 @@ public class ProcessDigiflazzWebhookCommandHandler(
 
         if (mappedStatus == "Failed" && !wasAlreadyFailed)
         {
-            await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
-                db, midtransService, cache, order,
-                $"Webhook Digiflazz gagal: {request.Message}", restoreStock: true, cancellationToken);
+            if (PartnerOrderHelper.IsPartnerOrder(order))
+            {
+                // Order partner: kembalikan stok saja, tanpa refund (partner tidak ditagih).
+                await PartnerOrderHelper.RestoreStockAsync(
+                    db, cache, order, $"Webhook Digiflazz gagal: {request.Message}", cancellationToken);
+            }
+            else
+            {
+                await OrderCompensationHelper.CompensateFailedFulfillmentAsync(
+                    db, midtransService, cache, order,
+                    $"Webhook Digiflazz gagal: {request.Message}", restoreStock: true, cancellationToken);
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await PartnerOrderHelper.DispatchFinalWebhookAsync(db, webhook, order, cancellationToken);
         return mapper.Map<OrderDto>(order);
     }
 }

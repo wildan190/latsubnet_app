@@ -28,6 +28,7 @@ public class Order
     public string? MidtransSnapToken { get; set; }
     public string? MidtransRedirectUrl { get; set; }
 
+    public string? PartnerRefId { get; set; } // RefId idempotency dari partner Open API (bila ada)
     public string? DigiflazzRefId { get; set; }
     public string DigiflazzStatus { get; set; } = "Pending"; // Pending, Processing, Success, Failed
     public string? DigiflazzSn { get; set; }

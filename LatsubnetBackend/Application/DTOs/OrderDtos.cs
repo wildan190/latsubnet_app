@@ -28,6 +28,7 @@ public record OrderDto(
     string PaymentStatus,
     string? MidtransSnapToken,
     string? MidtransRedirectUrl,
+    string? PartnerRefId,
     string? DigiflazzRefId,
     string DigiflazzStatus,
     string? DigiflazzSn,

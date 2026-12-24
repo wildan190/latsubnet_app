@@ -61,6 +61,15 @@ builder.Services.AddOpenApi(options =>
             ### Open API v1 (Untuk Integrasi Partner / Reseller)
             1. Generate API Key melalui `POST /api/apikeys` (login JWT) → simpan key `lsub_live_...`.
             2. Kirim header `X-Api-Key: lsub_live_...` ke endpoint `/api/v1/open/*` (`GET /balance`, `GET /products`, `POST /inquiry-pln`, `POST /inquiry-postpaid`, `POST /orders`, `GET /orders/{orderCode}`, `POST /orders/{orderCode}/check-status`).
+
+            ### Open API v2 (Khusus Partner — Rekomendasi)
+            Versi bersih untuk aplikasi client/partner yang punya user & saldo sendiri (DPP: partner tidak ditagih). Header `X-Api-Key: lsub_live_...` ke `/api/v2/open/*`:
+            - `GET /balance`, `GET /products`, `POST /inquiry-pln`, `POST /inquiry-postpaid`
+            - `POST /orders` — kirim `refId` untuk idempotency; kirim `testing: true` untuk uji coba sandbox (status ditentukan digit terakhir `customerNo`).
+            - `GET /orders/{refId}` — cari order via `refId` partner atau `orderCode` internal.
+            - `POST /orders/{orderCode}/check-status`
+            - `GET /sandbox/test-cases` — petunjuk uji coba sandbox.
+            Saat status order final (**Success/Failed**), kami mengirim **webhook callback** ke `CallbackUrl` partner dengan header `X-Callback-Signature` (HMAC-SHA256 atas body, memakai `CallbackSecret` partner).
             """;
 
         document.Components ??= new Microsoft.OpenApi.OpenApiComponents();
@@ -77,7 +86,7 @@ builder.Services.AddOpenApi(options =>
             Type = Microsoft.OpenApi.SecuritySchemeType.ApiKey,
             In = Microsoft.OpenApi.ParameterLocation.Header,
             Name = ApiKeyAuthenticationHandler.HeaderName,
-            Description = "Masukkan API Key dari endpoint /api/apikeys untuk mengakses /api/v1/open/*"
+            Description = "Masukkan API Key dari endpoint /api/apikeys untuk mengakses /api/v1/open/* dan /api/v2/open/*"
         };
 
         return Task.CompletedTask;
@@ -200,6 +209,13 @@ builder.Services.AddHttpClient<IMidtransService, MidtransService>()
     {
         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
     });
+// Webhook callback ke partner (timeout pendek agar tidak menahan request order terlalu lama).
+builder.Services.AddHttpClient<IPartnerWebhookService, PartnerWebhookService>()
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+    })
+    .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(10));
 
 var app = builder.Build();
 
@@ -232,6 +248,8 @@ app.UseCors("NuxtFrontend");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+// Audit "transaksi API" partner (harus setelah autentikasi agar identitas partner terbaca).
+app.UseMiddleware<ApiRequestLogMiddleware>();
 app.MapControllers();
 
 // Auto-apply migrations & seed initial data when MySQL is reachable
