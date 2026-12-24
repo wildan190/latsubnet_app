@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -11,10 +11,6 @@ namespace LatsubnetBackend.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "IX_orders_UserId",
-                table: "orders");
-
             migrationBuilder.AddColumn<string>(
                 name: "PartnerRefId",
                 table: "orders",
@@ -22,6 +18,20 @@ namespace LatsubnetBackend.Infrastructure.Persistence.Migrations
                 maxLength: 100,
                 nullable: true)
                 .Annotation("MySql:CharSet", "utf8mb4");
+
+            // Index komposit (UserId, PartnerRefId) dibuat LEBIH DULU agar prefix UserId-nya
+            // dapat menopang foreign key FK_orders_users_UserId. Dengan begitu index tunggal
+            // IX_orders_UserId aman dilepas. Jika drop index dilakukan tanpa pengganti, MySQL
+            // menolak: "Cannot drop index 'IX_orders_UserId': needed in a foreign key constraint".
+            migrationBuilder.CreateIndex(
+                name: "IX_orders_UserId_PartnerRefId",
+                table: "orders",
+                columns: new[] { "UserId", "PartnerRefId" },
+                unique: true);
+
+            migrationBuilder.DropIndex(
+                name: "IX_orders_UserId",
+                table: "orders");
 
             migrationBuilder.CreateTable(
                 name: "api_request_logs",
@@ -64,12 +74,6 @@ namespace LatsubnetBackend.Infrastructure.Persistence.Migrations
                 .Annotation("MySql:CharSet", "utf8mb4");
 
             migrationBuilder.CreateIndex(
-                name: "IX_orders_UserId_PartnerRefId",
-                table: "orders",
-                columns: new[] { "UserId", "PartnerRefId" },
-                unique: true);
-
-            migrationBuilder.CreateIndex(
                 name: "IX_api_request_logs_ApiKeyId",
                 table: "api_request_logs",
                 column: "ApiKeyId");
@@ -91,6 +95,13 @@ namespace LatsubnetBackend.Infrastructure.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "api_request_logs");
 
+            // Kebalikan dari Up(): buat ulang index tunggal LEBIH DULU (supaya FK tetap
+            // punya index penopang), baru lepas index komposit lalu kolomnya.
+            migrationBuilder.CreateIndex(
+                name: "IX_orders_UserId",
+                table: "orders",
+                column: "UserId");
+
             migrationBuilder.DropIndex(
                 name: "IX_orders_UserId_PartnerRefId",
                 table: "orders");
@@ -98,11 +109,6 @@ namespace LatsubnetBackend.Infrastructure.Persistence.Migrations
             migrationBuilder.DropColumn(
                 name: "PartnerRefId",
                 table: "orders");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_orders_UserId",
-                table: "orders",
-                column: "UserId");
         }
     }
 }
