@@ -51,7 +51,7 @@ Aplikasi PPOB (Payment Point Online Bank) berbasis web untuk top-up game, pembel
 | Cache       | Redis 7 (StackExchange.Redis)                               |
 | Validasi    | FluentValidation 12 (Pipeline Behavior)                     |
 | Mapping     | Mapster 10 (IRegister config)                               |
-| API Docs    | Scalar 3 (endpoint: `/scalar/v1`)                           |
+| API Docs    | Scalar 3 (`/scalar/v1` API v1, `/scalar/v2` partner)     |
 | Database    | MySQL 8.4                                                   |
 | Payment     | Midtrans Snap (sandbox & production)                        |
 | Produk PPOB | Digiflazz API (sandbox & production)                        |
@@ -271,7 +271,10 @@ Autentikasi tidak lagi memakai email/password. Untuk membuat admin awal pada dat
 
 ## API Documentation
 
-Dokumentasi interaktif tersedia di **[http://localhost:5000/scalar/v1](http://localhost:5000/scalar/v1)** setelah backend berjalan.
+Dokumentasi interaktif tersedia pada halaman terpisah setelah backend berjalan:
+
+- [API v1 — Konsumen, Admin & Partner](http://localhost:5000/scalar/v1)
+- [Partner API v2 — Integrasi Reseller](http://localhost:5000/scalar/v2)
 
 ### Endpoint Utama
 

@@ -48,8 +48,12 @@ builder.Services.AddOpenApi(options =>
 
     options.AddDocumentTransformer((document, _, _) =>
     {
-        document.Info.Title = "Latsubnet PPOB API";
+        document.Info.Title = "Latsubnet API v1 — Konsumen, Admin & Partner";
         document.Info.Version = "v1";
+        document.Servers =
+        [
+            new Microsoft.OpenApi.OpenApiServer { Url = publicBaseForDocs }
+        ];
         document.Info.Description = $$"""
             REST API Marketplace PPOB (Pulsa, Paket Data, Token PLN, Top-Up Game, dan Tagihan Pascabayar) dengan arsitektur CQRS (MediatR + FluentValidation + Mapster + MySQL + Redis).
 
@@ -68,9 +72,7 @@ builder.Services.AddOpenApi(options =>
             1. Generate API Key melalui `POST /api/apikeys` (login JWT) → simpan key `lsub_live_...`.
             2. Kirim header `X-Api-Key: lsub_live_...` ke endpoint `/api/v1/open/*` (`GET /balance`, `GET /products`, `POST /inquiry-pln`, `POST /inquiry-postpaid`, `POST /orders`, `GET /orders/{orderCode}`, `POST /orders/{orderCode}/check-status`).
 
-            ### Open API v2 (Khusus Partner)
-            Dipisah ke dokumen tersendiri agar tidak tercampur dengan API konsumen/internal.
-            Pilih **"Partner Open API (v2)"** pada pemilih dokumen di Scalar.
+            Dokumentasi API partner v2 ada di halaman terpisah: [Partner Open API v2](/scalar/v2).
             """;
 
         document.Components ??= new Microsoft.OpenApi.OpenApiComponents();
@@ -106,9 +108,14 @@ builder.Services.AddOpenApi("v2", options =>
     {
         document.Info.Title = "Latsubnet Partner API";
         document.Info.Version = "v2";
+        document.Servers =
+        [
+            new Microsoft.OpenApi.OpenApiServer { Url = publicBaseForDocs }
+        ];
         document.Info.Description = $$"""
             Partner Open API v2 — untuk aplikasi client/partner yang punya user & saldo sendiri.
             Partner **tidak ditagih** oleh Latsubnet: produk dilempar dengan harga jual asli, dan setiap request tercatat sebagai "transaksi API".
+            Dokumentasi ini hanya untuk partner. Halaman konsumen dan internal ada di [API v1](/scalar/v1).
 
             ### Autentikasi
             Kirim header `X-Api-Key: lsub_live_...` pada setiap request. Buat API Key via `POST /api/apikeys` (login JWT) atau melalui manajemen partner admin.
@@ -312,13 +319,10 @@ app.Use(async (context, next) =>
 app.MapOpenApi();
 app.MapScalarApiReference(options =>
 {
-    options.Title = "Latsubnet PPOB API";
+    options.Title = "Latsubnet PPOB API — Pilih Dokumentasi";
     options.Theme = ScalarTheme.DeepSpace;
-    // Dua dokumen terpisah (bisa dipilih lewat dropdown di Scalar):
-    // - v1: API konsumen/internal + Open API v1
-    // - v2: Partner Open API (/api/v2/open/*)
-    options.AddDocument("v1", "Konsumen & Internal (v1)", "/openapi/v1.json", isDefault: true);
-    options.AddDocument("v2", "Partner Open API (v2)", "/openapi/v2.json");
+    options.AddDocument("v1", "API v1 — Konsumen, Admin & Partner", "/openapi/v1.json", isDefault: true);
+    options.AddDocument("v2", "Partner API v2 — Integrasi Reseller", "/openapi/v2.json");
 });
 
 app.UseCors("NuxtFrontend");

@@ -3,7 +3,9 @@ const { user, isAuthenticated, isAdmin, logout, refreshProfile } = useAuth()
 const { openModal: openTopUpModal } = useTopUpModal()
 const route = useRoute()
 const config = useRuntimeConfig()
-const scalarUrl = computed(() => config.public.apiBase.replace(/\/api\/?$/, '') + '/scalar/v1')
+const scalarBaseUrl = computed(() => config.public.apiBase.replace(/\/api\/?$/, '') + '/scalar')
+const scalarV1Url = computed(() => `${scalarBaseUrl.value}/v1`)
+const scalarV2Url = computed(() => `${scalarBaseUrl.value}/v2`)
 
 function formatSaldo(val: number | undefined): string {
   return new Intl.NumberFormat('id-ID', {
@@ -97,7 +99,7 @@ function handleLogout() {
 
       <template #right>
         <UButton
-          :to="scalarUrl"
+          :to="scalarV1Url"
           target="_blank"
           variant="ghost"
           color="neutral"
@@ -105,7 +107,19 @@ function handleLogout() {
           icon="i-lucide-book-open"
           class="hidden sm:inline-flex"
         >
-          API Docs
+          API v1
+        </UButton>
+
+        <UButton
+          :to="scalarV2Url"
+          target="_blank"
+          variant="ghost"
+          color="neutral"
+          size="sm"
+          icon="i-lucide-book-open"
+          class="hidden sm:inline-flex"
+        >
+          Partner API v2
         </UButton>
 
         <UColorModeButton />
