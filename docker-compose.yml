@@ -81,12 +81,6 @@ services:
         condition: service_healthy
     ports:
       - "${BACKEND_PORT:-5001}:8080"
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
     environment:
       # MaximumPoolSize dijaga di bawah --max-connections MySQL (50) agar pool klien
       # tidak melampaui kapasitas server -> mencegah error "Too many connections".

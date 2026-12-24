@@ -162,8 +162,6 @@ Backend akan:
 - Seed admin awal hanya jika `SeedAdmin__PhoneNumber` diisi, serta sinkronisasi produk awal
 - Berjalan di `http://localhost:5000`
 
-Endpoint `GET /health` menyediakan liveness check sederhana untuk memastikan API merespons. Docker Compose memakainya untuk menandai status kesehatan container backend; probe ini tidak mengirim OTP atau memeriksa kuota provider.
-
 Login/daftar menggunakan OTP WhatsApp melalui FazzPass. Isi merchant key dan gateway key untuk gateway WhatsApp FazzPass di environment server; jangan commit key ke repo.
 
 ### 5. Jalankan Frontend

@@ -36,7 +36,6 @@ builder.WebHost.ConfigureKestrel(options =>
 
 // Controllers & OpenAPI + Scalar
 builder.Services.AddControllers();
-builder.Services.AddHealthChecks();
 var publicBaseForDocs = (builder.Configuration["App:PublicBaseUrl"] ?? "https://api-latsubnet.phoenixtech.web.id").TrimEnd('/');
 
 builder.Services.AddOpenApi(options =>
@@ -329,7 +328,6 @@ app.UseAuthorization();
 // Audit "transaksi API" partner (harus setelah autentikasi agar identitas partner terbaca).
 app.UseMiddleware<ApiRequestLogMiddleware>();
 app.MapControllers();
-app.MapHealthChecks("/health");
 
 // Auto-apply migrations & seed initial data when MySQL is reachable
 using (var scope = app.Services.CreateScope())
