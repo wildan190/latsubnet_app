@@ -15,7 +15,8 @@ function handleFeedback(type: 'success' | 'error', message: string) {
 }
 
 async function loadPartners() {
-  loading.value = true
+  // Jangan set loading=true di sini: skeleton akan meng-unmount AdminPartnersTab
+  // sehingga modal reveal API Key yang baru dibuka ikut hilang.
   try {
     partners.value = await apiFetch<PartnerDto[]>('/admin/partners')
   } catch (err: unknown) {
