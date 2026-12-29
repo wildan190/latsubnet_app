@@ -255,9 +255,12 @@ Pelanggan memilih negara (Indonesia, Malaysia, Yaman, Arab Saudi, atau Mesir) la
 Jika database sudah berisi admin demo lama `admin@latsubnet.id` dengan nomor placeholder `081234567890`, akun itu dinonaktifkan sampai `SeedAdmin__PhoneNumber` disetel. Jika admin lama memakai nomor lain, perbarui nomornya ke nomor WhatsApp yang Anda kuasai sebelum login.
 
 ### 4. Auto-deploy setelah build (opsional)
-Workflow sudah punya job `deploy` yang memanggil Coolify **Deploy Webhook** setelah kedua image ter-push. Tambahkan 2 repository secrets:
-- `COOLIFY_WEBHOOK_URL` — URL webhook dari Coolify (mis. `https://coolify.domain.com/api/v1/deploy?uuid=xxxx&force=false`)
+Workflow sudah punya job `deploy` yang memanggil **Coolify API v1** (`/api/v1/deploy`) setelah kedua image ter-push. Tambahkan 3 repository secrets:
+- `COOLIFY_API_URL` — base URL Coolify (mis. `https://coolify.domain.com`)
 - `COOLIFY_API_TOKEN` — API token Coolify (menu **Keys & Tokens → API tokens**)
+- `COOLIFY_RESOURCE_UUID` — UUID resource Docker Compose di Coolify
+
+Matikan **Webhook / Auto Deploy** di Coolify agar deploy hanya dipicu dari GitHub Actions (bukan webhook Git).
 
 Jika salah satu secret kosong, job deploy otomatis di-skip (build tetap jalan).
 

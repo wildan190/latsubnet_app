@@ -4,7 +4,9 @@ name: Build & Push Docker Images (Docker Hub + GHCR)
 #   DOCKERHUB_USERNAME : username / namespace Docker Hub (mis. wildanbelfiore)
 #   DOCKERHUB_TOKEN    : Access Token Docker Hub (Account Settings ->
 #                        Personal access tokens, permission Read & Write)
-#   COOLIFY_WEBHOOK_URL, COOLIFY_API_TOKEN : untuk trigger deploy (job `deploy`)
+#   COOLIFY_API_URL, COOLIFY_API_TOKEN, COOLIFY_RESOURCE_UUID : untuk trigger
+#                        deploy lewat Coolify API v1 (job `deploy`). Webhook /
+#                        auto-deploy Coolify WAJIB OFF — deploy hanya dari sini.
 
 on:
   push:
@@ -124,32 +126,37 @@ jobs:
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
 
-  # Setelah kedua image ter-push (Docker Hub + GHCR), trigger deploy di Coolify.
+  # Setelah kedua image ter-push (Docker Hub + GHCR), trigger deploy di Coolify
+  # lewat API v1 memakai Bearer token — BUKAN Git webhook. Webhook / auto-deploy
+  # Coolify wajib OFF agar deploy hanya dipicu dari workflow ini.
   # Coolify hanya `pull` image terbaru — tidak build di server.
-  # Butuh 2 repository secrets:
-  #   COOLIFY_WEBHOOK_URL : URL webhook dari Coolify (mis. https://coolify.domain/api/v1/deploy?uuid=xxxx&force=false)
-  #   COOLIFY_API_TOKEN   : API token Coolify (Keys & Tokens -> API tokens)
+  # Butuh 3 repository secrets:
+  #   COOLIFY_API_URL       : base URL Coolify (mis. https://coolify.domain.com)
+  #   COOLIFY_API_TOKEN     : API token Coolify (Keys & Tokens -> API tokens)
+  #   COOLIFY_RESOURCE_UUID : UUID resource Docker Compose di Coolify
   deploy:
     needs: [build-backend, build-frontend]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     steps:
-      - name: Trigger Coolify deployment
+      - name: Trigger Coolify deployment via API
         env:
-          COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
+          COOLIFY_API_URL: ${{ secrets.COOLIFY_API_URL }}
           COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+          COOLIFY_RESOURCE_UUID: ${{ secrets.COOLIFY_RESOURCE_UUID }}
         run: |
-          if [ -z "$COOLIFY_WEBHOOK_URL" ] || [ -z "$COOLIFY_API_TOKEN" ]; then
-            echo "COOLIFY_WEBHOOK_URL / COOLIFY_API_TOKEN belum diset — skip auto-deploy."
+          if [ -z "$COOLIFY_API_URL" ] || [ -z "$COOLIFY_API_TOKEN" ] || [ -z "$COOLIFY_RESOURCE_UUID" ]; then
+            echo "COOLIFY_API_URL / COOLIFY_API_TOKEN / COOLIFY_RESOURCE_UUID belum diset — skip auto-deploy."
             exit 0
           fi
-          echo "Memanggil Coolify deploy webhook..."
-          status=$(curl -sS -o /tmp/coolify_resp.txt -w "%{http_code}" -X POST "$COOLIFY_WEBHOOK_URL" \
+          deploy_url="${COOLIFY_API_URL%/}/api/v1/deploy?uuid=${COOLIFY_RESOURCE_UUID}&force=false"
+          echo "Memanggil Coolify Deploy API..."
+          status=$(curl -sS -o /tmp/coolify_resp.txt -w "%{http_code}" -X POST "$deploy_url" \
             -H "Authorization: Bearer $COOLIFY_API_TOKEN" \
             -H "Accept: application/json")
-          if [ "$status" = "405" ]; then
-            echo "POST mengembalikan 405, mencoba ulang dengan GET..."
-            status=$(curl -sS -o /tmp/coolify_resp.txt -w "%{http_code}" -X GET "$COOLIFY_WEBHOOK_URL" \
+          if [ "$status" = "404" ] || [ "$status" = "405" ]; then
+            echo "POST mengembalikan $status, mencoba ulang dengan GET..."
+            status=$(curl -sS -o /tmp/coolify_resp.txt -w "%{http_code}" -X GET "$deploy_url" \
               -H "Authorization: Bearer $COOLIFY_API_TOKEN" \
               -H "Accept: application/json")
           fi

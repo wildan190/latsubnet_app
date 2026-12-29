@@ -98,6 +98,8 @@ services:
 
   backend:
     image: docker.io/${DOCKERHUB_USER:-wildanbelfiore}/latsubnet-backend:${IMAGE_TAG:-latest}
+    # WAJIB pull image hasil build GitHub Actions — dilarang pakai build/image lokal di VPS.
+    pull_policy: always
     restart: unless-stopped
     depends_on:
       mysql:
@@ -149,6 +151,8 @@ services:
 
   frontend:
     image: docker.io/${DOCKERHUB_USER:-wildanbelfiore}/latsubnet-frontend:${IMAGE_TAG:-latest}
+    # WAJIB pull image hasil build GitHub Actions — dilarang pakai build/image lokal di VPS.
+    pull_policy: always
     restart: unless-stopped
     depends_on:
       - backend
