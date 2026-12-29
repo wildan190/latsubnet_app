@@ -128,6 +128,41 @@ export interface VoucherValidationDto {
   message: string
 }
 
+export interface PartnerDto {
+  id: string
+  name: string
+  email: string
+  isActive: boolean
+  activeApiKeys: number
+  lastUsedAt?: string | null
+  callbackUrl?: string | null
+  createdAt: string
+}
+
+export interface PartnerAccountDto {
+  userId: string
+  name: string
+  email: string
+  apiKey: string
+  keyPrefix: string
+  callbackSecret: string
+  createdAt: string
+}
+
+export interface CreateApiKeyResponseDto {
+  id: string
+  name: string
+  keyPrefix: string
+  apiKey: string
+  createdAt: string
+}
+
+export interface PartnerWebhookConfigDto {
+  userId: string
+  callbackUrl?: string | null
+  callbackSecret: string
+}
+
 export function formatRupiah(value: number): string {
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',

@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import type { CustomerDto, OrderDto, ProductDto, TransactionLogDto, VoucherDto } from '~/composables/useApi'
+import type { CustomerDto, OrderDto, PartnerDto, ProductDto, TransactionLogDto, VoucherDto } from '~/composables/useApi'
 import { formatRupiah } from '~/composables/useApi'
 
 const { apiFetch } = useApi()
 const { isAdmin } = useAuth()
 
-const activeTab = ref<'products' | 'orders' | 'customers' | 'vouchers' | 'logs'>('products')
+const activeTab = ref<'products' | 'orders' | 'customers' | 'vouchers' | 'partners' | 'logs'>('products')
 const products = ref<ProductDto[]>([])
 const orders = ref<OrderDto[]>([])
 const logs = ref<TransactionLogDto[]>([])
 const customers = ref<CustomerDto[]>([])
 const vouchers = ref<VoucherDto[]>([])
+const partners = ref<PartnerDto[]>([])
 const digiflazzBalance = ref<{ success: boolean, balance: number, message: string } | null>(null)
 
 const loading = ref(true)
@@ -31,18 +32,20 @@ function handleFeedback(type: 'success' | 'error', message: string) {
 async function loadAll() {
   loading.value = true
   try {
-    const [prods, ords, lgs, custs, vouchs] = await Promise.all([
+    const [prods, ords, lgs, custs, vouchs, prtrs] = await Promise.all([
       apiFetch<ProductDto[]>('/products?includeInactive=true'),
       apiFetch<OrderDto[]>('/admin/orders'),
       apiFetch<TransactionLogDto[]>('/admin/logs?limit=50'),
       apiFetch<CustomerDto[]>('/admin/customers'),
-      apiFetch<VoucherDto[]>('/vouchers')
+      apiFetch<VoucherDto[]>('/vouchers'),
+      apiFetch<PartnerDto[]>('/admin/partners')
     ])
     products.value = prods
     orders.value = ords
     logs.value = lgs
     customers.value = custs
     vouchers.value = vouchs
+    partners.value = prtrs
   } catch (err: unknown) {
     const fetchErr = err as { data?: { detail?: string, title?: string } }
     handleFeedback('error', fetchErr?.data?.detail || fetchErr?.data?.title || 'Gagal memuat data admin. Silakan login ulang.')
@@ -259,6 +262,13 @@ function openCreateProduct() {
             Diskon / Voucher ({{ vouchers.length }})
           </UButton>
           <UButton
+            :variant="activeTab === 'partners' ? 'solid' : 'ghost'"
+            size="sm"
+            @click="activeTab = 'partners'"
+          >
+            Partner API ({{ partners.length }})
+          </UButton>
+          <UButton
             :variant="activeTab === 'logs' ? 'solid' : 'ghost'"
             size="sm"
             @click="activeTab = 'logs'"
@@ -285,6 +295,13 @@ function openCreateProduct() {
         <AdminVouchersTab
           v-else-if="activeTab === 'vouchers'"
           :vouchers="vouchers"
+          @refresh="loadAll"
+          @feedback="handleFeedback"
+        />
+
+        <AdminPartnersTab
+          v-else-if="activeTab === 'partners'"
+          :partners="partners"
           @refresh="loadAll"
           @feedback="handleFeedback"
         />
