@@ -97,7 +97,7 @@ services:
       start_period: 10s
 
   backend:
-    image: docker.io/${DOCKERHUB_USER:-wildanbelfiore}/latsubnet-backend:${IMAGE_TAG:-latest}
+    image: docker.io/${DOCKERHUB_USER:-wildanbelfiore}/latsubnet-backend:latest
     # WAJIB pull image hasil build GitHub Actions — dilarang pakai build/image lokal di VPS.
     pull_policy: always
     restart: unless-stopped
@@ -150,7 +150,7 @@ services:
           memory: 96M
 
   frontend:
-    image: docker.io/${DOCKERHUB_USER:-wildanbelfiore}/latsubnet-frontend:${IMAGE_TAG:-latest}
+    image: docker.io/${DOCKERHUB_USER:-wildanbelfiore}/latsubnet-frontend:latest
     # WAJIB pull image hasil build GitHub Actions — dilarang pakai build/image lokal di VPS.
     pull_policy: always
     restart: unless-stopped

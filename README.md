@@ -245,9 +245,6 @@ Fazzpass__GatewayKey=gateway-key-whatsapp-fazzpass
 
 # Nomor WhatsApp admin yang Anda kontrol
 SeedAdmin__PhoneNumber=+62xxxxxxxxxxx
-
-# Opsional: pin ke image SHA tertentu (default: latest)
-IMAGE_TAG=latest
 ```
 
 Pelanggan memilih negara (Indonesia, Malaysia, Yaman, Arab Saudi, atau Mesir) lalu memasukkan nomor lokal; backend menormalisasikannya ke format internasional sebelum menyimpan atau mengirim OTP.
