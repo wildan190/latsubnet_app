@@ -146,7 +146,7 @@ jobs:
           COOLIFY_RESOURCE_UUID: ${{ secrets.COOLIFY_RESOURCE_UUID }}
         run: |
           if [ -z "$COOLIFY_API_URL" ] || [ -z "$COOLIFY_API_TOKEN" ] || [ -z "$COOLIFY_RESOURCE_UUID" ]; then
-            echo "COOLIFY_API_URL / COOLIFY_API_TOKEN / COOLIFY_RESOURCE_UUID belum diset — skip auto-deploy."
+            echo "::warning::COOLIFY_API_URL / COOLIFY_API_TOKEN / COOLIFY_RESOURCE_UUID belum diset — skip auto-deploy. Deploy Coolify TIDAK dipicu."
             exit 0
           fi
           deploy_url="${COOLIFY_API_URL%/}/api/v1/deploy?uuid=${COOLIFY_RESOURCE_UUID}&force=false"
