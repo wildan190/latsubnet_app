@@ -2,12 +2,14 @@
 # Docker Compose untuk deploy ke Coolify  —  PULL-ONLY (tanpa build di Coolify)
 # =============================================================================
 # Image di-build di GitHub Actions (.github/workflows/docker-build.yml) lalu
-# di-push ke Docker Hub (sekalian ke GHCR sebagai cadangan):
-#   wildanbelfiore/latsubnet-backend:latest
-#   wildanbelfiore/latsubnet-frontend:latest
-# Registry utama = Docker Hub karena jalur VPS -> ghcr.io (CDN Fastly) sering
-# gagal "connection reset by peer" saat menarik layer besar.
-# Nama namespace bisa diubah lewat env DOCKERHUB_USER (default: wildanbelfiore).
+# di-push ke GHCR (sekalian ke Docker Hub sebagai cadangan):
+#   ghcr.io/wildan190/latsubnet-backend:latest
+#   ghcr.io/wildan190/latsubnet-frontend:latest
+# Registry utama = GHCR (ghcr.io), BUKAN Docker Hub. VPS ini mengakses Docker
+# Hub lewat registry-mirrors "mirror.gcr.io" yang menyajikan tag `latest` BASI
+# (cache lama & tidak bisa di-invalidate dari sisi kita) sehingga deploy selalu
+# menarik image lama. GHCR tidak terpengaruh registry-mirrors -> `latest` fresh.
+# Nama namespace bisa diubah lewat env GITHUB_REPOSITORY_OWNER (default: wildan190).
 # Coolify hanya melakukan `pull` + `up` — tidak ada proses compile .NET/Nuxt
 # di server, sehingga CPU/RAM server tetap hemat.
 #
@@ -97,7 +99,7 @@ services:
       start_period: 10s
 
   backend:
-    image: docker.io/${DOCKERHUB_USER:-wildanbelfiore}/latsubnet-backend:latest
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER:-wildan190}/latsubnet-backend:latest
     # WAJIB pull image hasil build GitHub Actions — dilarang pakai build/image lokal di VPS.
     pull_policy: always
     restart: unless-stopped
@@ -150,7 +152,7 @@ services:
           memory: 96M
 
   frontend:
-    image: docker.io/${DOCKERHUB_USER:-wildanbelfiore}/latsubnet-frontend:latest
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER:-wildan190}/latsubnet-frontend:latest
     # WAJIB pull image hasil build GitHub Actions — dilarang pakai build/image lokal di VPS.
     pull_policy: always
     restart: unless-stopped
